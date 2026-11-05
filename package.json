@@ -22,6 +22,7 @@
     "cordis": "4.0.0-rc.12",
     "fflate": "0.8.2",
     "re2js": "2.8.6",
+    "sharp": "^0.35.5",
     "ws": "8.18.3"
   },
   "packageManager": "pnpm@10.11.0",
