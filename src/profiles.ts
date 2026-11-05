@@ -48,11 +48,12 @@ import { pluginRegistryPlugin } from './plugins/registry/index.js';
 import { externalPluginsPlugin } from './plugins/registry/loader.js';
 import { pluginRegistryToolsPlugin } from './plugins/tools/registry.js';
 import { upgradeCheckToolsPlugin } from './plugins/upgrade/index.js';
+import { dependenciesToolsPlugin } from './plugins/dependencies/index.js';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
 export function agentProfile(options: { directory: string; sdkUrl?: string; expectedApp?: string; control?: boolean; authorityDirectory?: string; platformTools?: boolean; designCatalog?: string; pluginDirectory?: string }): PluginDefinition[] {
-  const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin(), inspectionPlugin(), inspectionToolsPlugin(), designTokensPlugin(), tokenToolsPlugin(), videoPackagePlugin(), recordingAnalysisPlugin(), recordingAnalysisToolsPlugin(), reviewsPlugin(resolve(options.directory, 'reviews')), reviewToolsPlugin(), reviewAnchorToolsPlugin(), pluginRegistryPlugin(options.pluginDirectory ?? resolve(homedir(), '.facet/plugins')), pluginRegistryToolsPlugin(), externalPluginsPlugin(), upgradeCheckToolsPlugin()];
+  const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin(), inspectionPlugin(), inspectionToolsPlugin(), designTokensPlugin(), tokenToolsPlugin(), videoPackagePlugin(), recordingAnalysisPlugin(), recordingAnalysisToolsPlugin(), reviewsPlugin(resolve(options.directory, 'reviews')), reviewToolsPlugin(), reviewAnchorToolsPlugin(), pluginRegistryPlugin(options.pluginDirectory ?? resolve(homedir(), '.facet/plugins')), pluginRegistryToolsPlugin(), externalPluginsPlugin(), upgradeCheckToolsPlugin(), dependenciesToolsPlugin()];
   if (options.designCatalog) plugins.push(tokenCatalogFilePlugin(options.designCatalog), catalogTokenToolsPlugin());
   if (options.platformTools) for (const platform of ['android', 'harmony', 'ios-simulator'] as const) {
     plugins.push(platformPlugin(platform), platformToolsPlugin(platform), deviceManagementPlugin(platform, options.control), deviceManagementToolsPlugin(platform, options.control));
