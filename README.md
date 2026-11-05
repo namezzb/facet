@@ -40,3 +40,12 @@ pnpm facet mcp --sdk-url ws://127.0.0.1:47300
 ```
 
 MCP 客户端使用 `node /ABSOLUTE/PATH/facet/dist/cli.js mcp` 作为 command/args；不传 `--sdk-url` 即离线模式。stdout 只输出协议或结构化结果；日志走 stderr。`--pretty` 用于 CLI 人工阅读。
+
+真实设备检查器（复用 CLI/MCP 的证据与查询契约）：
+
+```bash
+scripts/start.sh --profile device-inspector --sdk-url ws://127.0.0.1:47300 --app YOUR_APP_ID
+scripts/start.sh --restart   # 复用上次装配与数据目录
+```
+
+首页显示树、截图、节点属性与证据历史；`/runtime` 管理插件。停用 SDK 不影响离线证据读取。首次不传 SDK URL 可启动离线检查器。

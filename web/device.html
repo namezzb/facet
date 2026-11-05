@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Facet · 设备检查器</title>
+  <link rel="stylesheet" href="/device.css"><script type="module" src="/device.js"></script>
+</head>
+<body>
+  <header><a class="brand" href="/">F<span>Facet <small>Inspector</small></span></a><span id="target">正在读取目标…</span><a href="/runtime">插件运行态 ↗</a><button id="capture" class="primary" disabled>采集新快照</button></header>
+  <div id="error" role="alert" hidden></div>
+  <main>
+    <aside class="history"><div class="section-title"><h2>证据历史</h2><button id="refresh" title="刷新历史">↻</button></div><p class="hint">CLI、MCP 与 Web 共享</p><div id="history"></div></aside>
+    <section class="tree-panel"><div class="section-title"><h2>节点树</h2><span id="count">—</span></div><input id="search" type="search" placeholder="搜索文字、类型或标识" aria-label="搜索节点"><div id="tree" aria-label="节点树"><p class="empty">选择证据或采集快照</p></div></section>
+    <section class="stage-panel"><div class="section-title"><h2 id="snapshot-title">画面</h2><button id="pin" disabled>固定证据</button></div><div class="stage"><div id="image-wrap" hidden><img id="screenshot" alt="真实设备截图"><svg id="overlay" aria-hidden="true"><rect id="selection"/></svg></div><p id="image-empty" class="empty">采集后在这里查看真实画面</p></div><p id="capture-info" class="hint">树和截图分别采集；图上选择只表示几何候选。</p><div id="candidates" aria-label="几何候选"></div></section>
+    <aside class="detail-panel"><div class="section-title"><h2>节点属性</h2><span id="source">—</span></div><div id="detail"><p class="empty">点击节点或截图查看属性</p></div><details><summary>原始属性与关联数据</summary><pre id="raw">—</pre></details><details><summary>快照元数据 / 共享数据</summary><pre id="metadata">—</pre></details></aside>
+  </main>
+  <footer><span id="status">等待证据</span><span>本地直连 · 按需插件 · 支持离线回读</span></footer>
+</body>
+</html>

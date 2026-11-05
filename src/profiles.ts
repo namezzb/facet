@@ -8,6 +8,7 @@ import { evidencePlugin } from './plugins/evidence/index.js';
 import { toolCatalogPlugin } from './plugins/tools/catalog.js';
 import { offlineToolsPlugin, liveToolsPlugin } from './plugins/tools/domain.js';
 import { cliPlugin } from './plugins/cli/index.js';
+import { toolCatalog } from './contracts/tools.js';
 
 export function agentProfile(options: { directory: string; sdkUrl?: string; expectedApp?: string }): PluginDefinition[] {
   const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin()];
@@ -15,8 +16,22 @@ export function agentProfile(options: { directory: string; sdkUrl?: string; expe
   return plugins;
 }
 
-export function profile(name: string, options: InspectorOptions): PluginDefinition[] {
+export function profile(name: string, options: InspectorOptions & { sdkUrl?: string; directory?: string; expectedApp?: string }): PluginDefinition[] {
   if (name === 'empty') return [];
+  if (name === 'device-inspector') {
+    if (!options.directory) throw new Error('device-inspector requires an evidence directory');
+    return [
+      ...agentProfile({ ...options, directory: options.directory }).map(plugin => plugin.id === 'builtin.tools' ? { ...plugin, pinned: true } : plugin),
+      {
+        id: 'builtin.inspector', title: '设备检查器', description: '真实树、截图和离线证据；复用 CLI/MCP 工具契约。',
+        provides: [], requires: [runtimeControl, toolCatalog], pinned: true,
+        load: async () => {
+          const { createInspector } = await import('./plugins/inspector.js');
+          return { activate: ctx => createInspector({ ...options, page: 'device', tools: ctx.use(toolCatalog) }).activate(ctx) };
+        },
+      },
+    ];
+  }
   if (name !== 'inspector') throw new Error(`Unknown profile: ${name}`);
   return [
     {

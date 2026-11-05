@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { runtimeControl, type PluginContext } from '../runtime/contracts.js';
+import type { ToolCatalog } from '../contracts/tools.js';
 
 export interface InspectorOptions {
   port: number;
@@ -10,6 +11,8 @@ export interface InspectorOptions {
   onStop(): void;
   /** The example route is injected by the profile, not known to the runtime. */
   readExample(): unknown;
+  page?: 'device';
+  tools?: ToolCatalog;
 }
 
 export function createInspector(options: InspectorOptions): { activate(ctx: PluginContext): Promise<void> } {
@@ -31,13 +34,16 @@ export function createInspector(options: InspectorOptions): { activate(ctx: Plug
         return JSON.parse(text) as unknown;
       };
       const assets: Record<string, [string, string]> = {
-        '/': ['index.html', 'text/html; charset=utf-8'],
+        '/': [options.page === 'device' ? 'device.html' : 'index.html', 'text/html; charset=utf-8'],
+        '/runtime': ['index.html', 'text/html; charset=utf-8'],
         '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
         '/style.css': ['style.css', 'text/css; charset=utf-8'],
+        '/device.js': ['device.js', 'text/javascript; charset=utf-8'],
+        '/device.css': ['device.css', 'text/css; charset=utf-8'],
       };
       const server = createServer((req, res) => {
         res.setHeader('X-Content-Type-Options', 'nosniff');
-        res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+        res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
         void (async () => {
           if (`http://${req.headers.host}` !== origin || (req.headers.origin && req.headers.origin !== origin)
             || req.headers['sec-fetch-site'] === 'cross-site') return json(res, 403, { error: 'Local same-origin access only' });
@@ -46,6 +52,19 @@ export function createInspector(options: InspectorOptions): { activate(ctx: Plug
             return json(res, 200, { ...runtime.snapshot(), instanceId: options.instanceId, pid: process.pid, uptime: process.uptime() });
           }
           if (req.method === 'GET' && pathname === '/api/example') return json(res, 200, { value: options.readExample() ?? null });
+          if (req.method === 'GET' && pathname === '/api/tools' && options.tools) return json(res, 200, options.tools.list());
+          if (req.method === 'POST' && pathname.startsWith('/api/tools/') && options.tools) {
+            const input = await body(req);
+            if (!input || typeof input !== 'object' || Array.isArray(input)) return json(res, 400, { error: 'Expected argument object' });
+            const abort = new AbortController();
+            const closed = () => abort.abort();
+            res.once('close', closed);
+            try {
+              const result = await options.tools.invoke(decodeURIComponent(pathname.slice('/api/tools/'.length)), input as Record<string, unknown>, { signal: AbortSignal.any([ctx.signal, abort.signal]) });
+              if (!res.destroyed) json(res, 200, result);
+            } finally { res.off('close', closed); }
+            return;
+          }
           if (req.method === 'POST' && pathname.startsWith('/api/plugins/')) {
             const input = await body(req);
             if (!input || typeof input !== 'object' || !('enabled' in input) || typeof input.enabled !== 'boolean') {

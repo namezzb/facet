@@ -12,7 +12,7 @@ const run = join(root, '.run');
 const statePath = join(run, 'facet.json');
 const logPath = join(run, 'facet.log');
 const lockPath = join(run, 'facet.lock');
-const { values } = parseArgs({ options: { status:{type:'boolean'}, stop:{type:'boolean'}, restart:{type:'boolean'}, port:{type:'string'} } });
+const { values } = parseArgs({ options: { status:{type:'boolean'}, stop:{type:'boolean'}, restart:{type:'boolean'}, port:{type:'string'}, profile:{type:'string'}, 'sdk-url':{type:'string'}, 'data-dir':{type:'string'}, app:{type:'string'} } });
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const read = async () => { try { return JSON.parse(await readFile(statePath,'utf8')); } catch { return null; } };
 async function alive(state) {
@@ -61,7 +61,7 @@ if (values.status) {
     const pid = Number(await readFile(lockPath,'utf8').catch(()=>''));
     let live = true;
     try { if (pid>0) process.kill(pid,0); } catch (error) { if (error.code==='ESRCH') live=false; }
-    if (live) throw new Error('Another Next start/stop operation holds .run/facet.lock');
+    if (live) throw new Error('Another Facet start/stop operation holds .run/facet.lock');
     await rm(lockPath,{force:true}); lock = await open(lockPath,'wx',0o600);
   }
   try {
@@ -69,26 +69,28 @@ if (values.status) {
     const state = await read();
     if (values.stop) { await stop(state); console.log('Facet: stopped'); }
     else {
+      const launch = { ...(state?.launch ?? { port: '49191', profile: 'inspector' }) };
+      for (const key of ['port', 'profile', 'sdk-url', 'data-dir', 'app']) if (values[key] !== undefined) launch[key] = values[key];
       const hash = await fingerprint();
       const running = await alive(state);
-      if (running && !values.restart && state.hash===hash && (!values.port || new URL(state.url).port===values.port)) {
+      if (running && !values.restart && state.hash===hash && JSON.stringify(state.launch) === JSON.stringify(launch)) {
         console.log(`Server: ${state.url}`);
       } else {
         if (running) await stop(state);
         const build = spawnSync(process.execPath,[join(root,'node_modules/typescript/bin/tsc'),'-p',join(packageRoot,'tsconfig.json')],{stdio:'inherit'});
-        if (build.status!==0) throw new Error('Next build failed');
+        if (build.status!==0) throw new Error('Facet build failed');
         const fd = openSync(logPath,'a',0o600);
-        const child = fork(join(packageRoot,'dist/main.js'),['--port',values.port ?? '49191'],{cwd:packageRoot,detached:true,stdio:['ignore',fd,fd,'ipc']});
+        const child = fork(join(packageRoot,'dist/main.js'),Object.entries(launch).flatMap(([key, value]) => [`--${key}`, value]),{cwd:packageRoot,detached:true,stdio:['ignore',fd,fd,'ipc']});
         closeSync(fd);
         try {
           const ready = await new Promise((resolve,reject)=>{
-            const timeout = setTimeout(()=>reject(new Error('Next startup timed out')),10000);
+            const timeout = setTimeout(()=>reject(new Error('Facet startup timed out')),10000);
             child.once('message',message=>{clearTimeout(timeout);resolve(message);});
             child.once('error',error=>{clearTimeout(timeout);reject(error);});
-            child.once('exit',code=>{clearTimeout(timeout);reject(new Error(`Next exited (${code}); see ${logPath}`));});
+            child.once('exit',code=>{clearTimeout(timeout);reject(new Error(`Facet exited (${code}); see ${logPath}`));});
           });
-          if (!await alive(ready)) throw new Error('Next readiness check failed');
-          await writeFile(statePath,JSON.stringify({...ready,hash}),{mode:0o600});
+          if (!await alive(ready)) throw new Error('Facet readiness check failed');
+          await writeFile(statePath,JSON.stringify({...ready,hash,launch}),{mode:0o600});
           console.log(`Server: ${ready.url}`);
           child.disconnect(); child.unref();
         } catch (error) { child.kill('SIGTERM'); throw error; }

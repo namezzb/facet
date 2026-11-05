@@ -3,8 +3,13 @@ import { parseArgs } from 'node:util';
 import { Runtime } from './runtime/host.js';
 import { profile } from './profiles.js';
 import { message } from './plugins/example-contracts.js';
+import { resolve } from 'node:path';
+import { homedir } from 'node:os';
 
-const { values } = parseArgs({ options: { profile: { type: 'string', default: 'inspector' }, port: { type: 'string', default: '49191' } } });
+const { values } = parseArgs({ options: {
+  profile: { type: 'string', default: 'inspector' }, port: { type: 'string', default: '49191' },
+  'sdk-url': { type: 'string' }, 'data-dir': { type: 'string' }, app: { type: 'string' },
+} });
 const port = Number(values.port);
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port');
 const instanceId = randomUUID();
@@ -22,6 +27,8 @@ const runtime: Runtime = new Runtime(values.profile, profile(values.profile, {
   onReady: value => { url = value; },
   onStop: () => { void stop(); },
   readExample: () => runtime.service(message)?.read(),
+  directory: resolve(values['data-dir'] ?? resolve(homedir(), '.facet/evidence')),
+  ...(values['sdk-url'] ? { sdkUrl: values['sdk-url'] } : {}), ...(values.app ? { expectedApp: values.app } : {}),
 }));
 process.once('SIGINT', () => { void stop(); });
 process.once('SIGTERM', () => { void stop(); });

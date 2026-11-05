@@ -22,6 +22,14 @@ function node(tag, text, className) {
 }
 function render(data) {
   lastSnapshot = data;
+  document.querySelector('.profile').textContent = data.profile;
+  if (data.profile === 'device-inspector') {
+    document.querySelector('h1').textContent = '当前装配与插件依赖';
+    document.querySelector('.heading p').textContent = '设备、存储和入口均由插件提供；停用 SDK 后仍可读取离线证据。';
+    document.querySelector('.eyebrow').textContent = 'FACET · PLUGIN RUNTIME';
+    document.querySelector('aside .panel').hidden = true;
+    document.querySelector('.architecture > p').textContent = '返回首页查看真实设备树、截图与证据历史。';
+  }
   $('active').textContent = `${data.plugins.filter(p => p.state === 'active').length} / ${data.plugins.length}`;
   $('resources').textContent = String(data.plugins.reduce((sum, p) => sum + p.resources.length, 0));
   $('uptime').textContent = `${Math.floor(data.uptime)} s`;
