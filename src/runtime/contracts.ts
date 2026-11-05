@@ -15,6 +15,15 @@ export interface PluginContext {
    * Task failure propagates to the caller only; it never blocks unload.
    */
   task<T>(label: string, body: (signal: AbortSignal) => Promise<T>): Promise<T>;
+  /**
+   * Unified call envelope for cross-plugin service invocations: every call gets an
+   * identity (callId) and is recorded in the runtime event log (bounded). Result and
+   * error semantics stay exactly as a direct method call. `timeoutMs` bounds waiting
+   * only (Promise.race); it cannot abort work inside the service — services that
+   * honor cancellation accept it via their own options. The method must be an own
+   * function member of the declared service; non-methods are rejected at runtime.
+   */
+  call<T extends object>(ref: ServiceRef<T>, method: string, args: unknown[], options?: { timeoutMs?: number }): unknown;
   log(message: string): void;
 }
 

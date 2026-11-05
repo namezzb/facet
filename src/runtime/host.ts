@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Context, FiberState, type Fiber } from 'cordis';
 import { runtimeControl, type PluginContext, type PluginDefinition, type RuntimeSnapshot, type ServiceRef } from './contracts.js';
 
@@ -83,15 +84,16 @@ export class Runtime {
         return member;
       },
     });
+    const use = <T extends object>(ref: ServiceRef<T>): T => {
+      valid(true);
+      if (!record.definition.requires.some(item => item.name === ref.name)) throw new Error(`Undeclared dependency: ${ref.name}`);
+      const service = ctx.get(ref.name, true) as T | undefined;
+      if (!service) throw new Error(`Missing service: ${ref.name}`);
+      return guard(service, () => valid(true));
+    };
     return {
       signal: abort.signal,
-      use: <T extends object>(ref: ServiceRef<T>) => {
-        valid(true);
-        if (!record.definition.requires.some(item => item.name === ref.name)) throw new Error(`Undeclared dependency: ${ref.name}`);
-        const service = ctx.get(ref.name, true) as T | undefined;
-        if (!service) throw new Error(`Missing service: ${ref.name}`);
-        return guard(service, () => valid(true));
-      },
+      use,
       provide: <T extends object>(ref: ServiceRef<T>, value: T) => {
         valid(true);
         if (!record.definition.provides.some(item => item.name === ref.name)) throw new Error(`Undeclared service: ${ref.name}`);
@@ -140,6 +142,40 @@ export class Runtime {
         })();
         record.tasks.add(entry);
         return entry.promise as Promise<T>;
+      },
+      call: <T extends object>(ref: ServiceRef<T>, method: string, args: unknown[], options: { timeoutMs?: number } = {}): unknown => {
+        // 统一调用信封：声明检查与失效守卫沿 use 语义；每次调用有 callId 并进入事件日志。
+        const service = use(ref);
+        const member = (service as Record<string, unknown>)[method];
+        if (typeof member !== 'function') throw new Error(`Not a service method: ${ref.name}.${method}`);
+        if (options.timeoutMs !== undefined && (!Number.isSafeInteger(options.timeoutMs) || options.timeoutMs < 1)) {
+          throw new Error('timeoutMs must be a positive integer');
+        }
+        const callId = randomUUID();
+        const describe = `${ref.name}.${method} ${callId.slice(0, 8)}`;
+        const startedAt = Date.now();
+        this.log(record.definition.id, `call → ${describe}`);
+        const settle = (outcome: string) => this.log(record.definition.id, `call ${outcome} ${describe} (${Date.now() - startedAt}ms)`);
+        let outcome: unknown;
+        try {
+          outcome = Reflect.apply(member, service, args);
+        } catch (error) {
+          settle('failed');
+          throw error;
+        }
+        if (!(outcome instanceof Promise)) {
+          settle('returned');
+          return outcome;
+        }
+        if (options.timeoutMs === undefined) {
+          void outcome.then(() => settle('returned'), () => settle('failed'));
+          return outcome;
+        }
+        // 等待超时只结束等待（Promise.race 语义），不中断服务内部工作；计时器随之清理。
+        return new Promise<unknown>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error(`call timeout after ${options.timeoutMs}ms: ${describe}`)), options.timeoutMs);
+          void outcome.then(value => { clearTimeout(timer); settle('returned'); resolve(value); }, error => { clearTimeout(timer); settle('failed'); reject(error); });
+        });
       },
     };
   }

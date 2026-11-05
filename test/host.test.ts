@@ -130,4 +130,42 @@ describe('plugin runtime boundary', () => {
     await runtime.setEnabled('worker', true);
     expect(runtime.snapshot().plugins[0]?.state).toBe('active');
   });
+  it('wraps cross-plugin calls in a recorded envelope with bounded waiting', async () => {
+    type TestApi = { add(a: number, b: number): number; slow(ms: number): Promise<string>; fail(): Promise<void> };
+    const api: ServiceRef<TestApi> = { name: 'facet.test.api' };
+    let calls = 0; let captured: import('../src/runtime/contracts.js').PluginContext | undefined;
+    const runtime = host([
+      plugin('provider', { provides: [api], load: async () => ({ activate(ctx) {
+        ctx.provide(api, {
+          add: (a, b) => { calls++; return a + b; },
+          slow: async ms => { await new Promise(resolve => setTimeout(resolve, ms)); return 'done'; },
+          fail: () => Promise.reject(new Error('service failure')),
+        });
+      } }) }),
+      plugin('consumer', { requires: [api], load: async () => ({ activate(ctx) { captured = ctx; } }) }),
+    ]);
+    await runtime.start();
+    const ctx = captured!;
+    // 同步调用：返回值原样，事件日志记录 call→returned 与耗时。
+    expect(ctx.call(api, 'add', [1, 2])).toBe(3);
+    // 异步调用：结果与错误语义保持；未设置 timeout 时透传原 Promise。
+    await expect(ctx.call(api, 'slow', [5])).resolves.toBe('done');
+    await expect(ctx.call(api, 'fail', [])).rejects.toThrow('service failure');
+    // 等待超时：只结束等待，不中断服务内部工作（slow 最终仍完成并记日志）。
+    await expect(ctx.call(api, 'slow', [60], { timeoutMs: 10 })).rejects.toThrow('call timeout');
+    await new Promise(resolve => setTimeout(resolve, 80));
+    // 非方法/未声明依赖/坏 timeout 拒绝。
+    expect(() => ctx.call(api, 'missing', [])).toThrow('Not a service method');
+    expect(() => ctx.call({ name: 'undeclared' } as ServiceRef<object>, 'x', [])).toThrow('Undeclared dependency');
+    expect(() => ctx.call(api, 'add', [1, 2], { timeoutMs: 0 })).toThrow('positive integer');
+    const events = runtime.snapshot().events.map(event => event.message);
+    expect(events.some(message => message.includes('call → facet.test.api.add'))).toBe(true);
+    expect(events.some(message => message.includes('call returned facet.test.api.add'))).toBe(true);
+    expect(events.some(message => message.includes('call failed facet.test.api.fail'))).toBe(true);
+    expect(events.some(message => message.includes('call returned facet.test.api.slow'))).toBe(true);
+    // 提供者停用后：调用信封沿用失效守卫。
+    await runtime.setEnabled('provider', false);
+    expect(() => ctx.call(api, 'add', [1, 2])).toThrow('Stale service');
+    expect(calls).toBe(1);
+  });
 });
