@@ -69,6 +69,7 @@ pnpm facet --control tools
 - 四端原生源码与业务扩展边界：[sdk/README.md](sdk/README.md)。
 - 按需设备发现：`--platform-tools` 加载 Android / Harmony / iOS Simulator / iOS 真机的清单与 doctor 插件；默认无轮询。
 - 系统日志与诊断：三端按 App 采集日志；iOS 真机进程/崩溃报告通过独立插件提供。
+- 文件：按平台提供 `files_scopes` / `files_list`，加 `--control` 后提供 `files_transfer`。
 
 `facet_action` 的 sessionId 可省略，绑定本次 CLI/MCP 连接；requestId 必填，重复请求不重新执行。动作需先创建 task，并对 `facet_target` 返回的 authorityTarget 取得 lease。`acknowledged` 是 SDK 回执；只有 fill/clear 读回一致才返回 `verified`。
 
@@ -118,3 +119,14 @@ pnpm facet --platform-tools call facet_ios_usb_devices
 `facet_harmony_logs` / `facet_ios_usb_logs` 使用同一契约，最多 60 秒/2000 条/4 MiB，返回原生级别、时间来源、实际过滤方式、退出与截断信息。当前按一次连接采集，没有跨进程重启监督；HiLog 年份/时区由主机推断。iOS 真机使用 PATH 中的 go-ios 或 `FACET_GO_IOS_BIN`，可传现有 tunnelInfoPort，不自动配对/建隧道/重启 App。
 
 iOS 真机还提供 `facet_ios_usb_processes` / `crashes`；原生格式未识别时返回原始输出。`--control` 另提供 `facet_ios_usb_crash_read`，先用 `facet_ios_usb_target` 的 authorityTarget 取得 lease。报告暂存后返回 base64 与 SHA-256（响应最多 8 MiB），调用结束清理；iOS 真机 App 管理和 Simulator 系统日志仍待接入。
+
+文件能力同样通过 `--platform-tools` 加载，例如：
+
+```bash
+pnpm facet --platform-tools call facet_android_files_scopes
+pnpm facet --platform-tools call facet_android_files_list --input '{"location":{"target":{"platform":"android","serial":"DEVICE_SERIAL"},"scope":"app-private","bundleId":"your.app","path":"files"}}'
+```
+
+`facet_<平台>_files_transfer` 接收 task/lease/location/operation。操作为 `{"kind":"pull"}`、`{"kind":"remove"}`，或 `{"kind":"push","source":{"path":"/absolute/local/file"},"sha256":"可选摘要"}`；source 也可用 `{"base64":"..."}`。单文件最多 32 MiB，pull 返回 base64 与 SHA-256；push 固定本地源后再传，摘要校验针对本地源，远端命令回执不等于 App 已加载文件。
+
+Android 支持 app-data/app-private/external（私有目录要求 debuggable）；Harmony 仅 external；iOS 真机支持 App 容器 push/pull，list/remove 明确不支持。删除可递归作用于子目录，拒绝 scope 根和 `..`。scope 是逻辑路径与平台权限约束，尚未提供抵御恶意 symlink 的隔离。传输受平台 serial 租约保护，取消后尝试清理自有暂存；不会自动重试设备写入。原生传输阶段的磁盘硬配额、远程 upload 引用和 Simulator 文件能力仍待接入。

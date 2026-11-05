@@ -32,7 +32,7 @@
 | P12 | 关联数据：self/subtree、共享数据、来源、未知扩展数据保留 | 已迁代码待统一验证 |
 | P13 | LiveView：编码/降级、有界队列、音频、触点、媒体诊断 | 限时原生帧采集/证据已接线，统一验证后置；持续播放/系统流/完整音频触点待迁 |
 | P14 | 录制回放：操作时间线/快照、视频/抽帧/标注、导入导出、replay | 被动交互录制、离线时间线/候选导出、受控顺序回放已接线；视频合包/抽帧/标注待迁，设备验证后置 |
-| P15 | 日志文件：三端日志、过滤/轮转/离线 marker、文件传输与 scope | SDK 读取/事件缓冲与三端按 App 限时日志已接线；持久轮转/marker/文件待迁，统一验证后置 |
+| P15 | 日志文件：三端日志、过滤/轮转/离线 marker、文件传输与 scope | SDK 事件/三端限时日志/文件 scope 与受控传输已接线；持久轮转/marker/远程 upload 待迁，统一验证后置 |
 | P16 | 平台诊断：崩溃、进程、定位、受控 exec、底层工具就绪 | iOS 真机进程/崩溃列表与受控报告读取已接线；定位/exec/其余平台待迁，统一验证后置 |
 | P17 | 调试控制：watcher、系统弹窗、popup shield、设计模式与保护状态租约 | 待实现 |
 | P18 | 走查：标注/评论/状态、证据导出、复验关联 | 待实现 |
@@ -202,3 +202,12 @@
 - 新增 ios-usb 清单/doctor，设备可见不等于配对/通道已验证。go-ios 取 PATH 或 FACET_GO_IOS_BIN，不使用旧 Gateway、不自动配对/建 tunnel；本机 go-ios 1.2.0 help 已核对 ps/crash/ostrace 参数。
 - iOS 诊断插件接入进程/崩溃列表，未知 JSON 保留 raw，不伪装为空；报告读取要求 task/平台 serial lease，暂存后校验单文件、8 MiB 响应与 SHA-256，结束清理。8 MiB 是响应校验，拷贝阶段未实现磁盘硬配额。其他平台崩溃/进程、Simulator 系统日志与真机 App 管理待迁。
 - pnpm typecheck + build、diff 检查通过。一次隔离 go-ios fixture 接线检查验证日志续行、SIGKILL 升级/子进程退出、进程列表、错误租约拒绝、报告内容/哈希/临时目录清理；Android/Harmony 仅解析样例，iOS target 工具另做无设备 CLI 检查。没有真实设备操作或全量回归。
+
+### P15 · 文件 scope 与受控传输
+
+- 直接迁入参考提交的 device-files 命令构造、scope/相对路径校验、run-as 与 devicectl 分支，改用 Facet 目标/执行器；无旧 Server/Gateway 包依赖。三个平台独立 files 插件，契约提供 scopes/list/transfer，CLI/MCP 共用。
+- 保留原始范围：Android app-data/app-private/external（private 要 debuggable），Harmony 仅 external=/data/local/tmp，iOS 真机 App 容器 push/pull；iOS list/remove 与 Simulator 文件明确未实现。scope 为逻辑路径/OS 权限约束，尚无对恶意 symlink 的隔离。
+- push 使用本地文件或内联字节，固定到自有暂存后 SHA-256 校验；pull 只接受单个普通文件，读取前 stat、读取中累计限制 32 MiB。传输阶段尚无磁盘硬配额，远端大小/哈希也未复验，不把命令 acknowledged 当作 App 已加载内容。
+- transfer 要求准确 task/lease/平台目标；预留五秒收尾时间，写入失败不重试。Android 暂存改 UUID，首次写入失败/取消也进入清理；清理只接受本次生成的暂存路径，有独立短期限，清理失败进入 warnings。删除/推送拒绝 scope 根，路径 traversal/命令字符明确拒绝。
+- pnpm typecheck + build、diff 检查通过。一轮隔离 ADB fixture 验证私有 push/pull/list、本地源哈希、根/越界拒绝、写入暂存后取消、子进程退出及两侧暂存清理；含平台与 control 的目录现有 63 个工具。本批未操作真实设备，其他平台命令与全量回归留待统一验证。
+- P17 前置核对：设计模式已有原生 holder/TTL；watcher/popup/console 等尚无统一原生到期撤销，Harmony 部分状态仍是占位。后续迁调试控制必须同时处理这些状态边界，不能把主机请求锁说成设备状态租约。
