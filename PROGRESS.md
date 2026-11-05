@@ -6,9 +6,10 @@
 
 ## 当前工作
 
-- 骨架、iOS 只读链路、证据、CLI/MCP/Web、本机使用权已有实例证据。新批次已迁动作/分析、四端 SDK、平台工具、媒体/录制回放、日志/诊断；这些新能力待统一设备验证。
+- 骨架、iOS 只读链路、证据、CLI/MCP/Web、本机使用权已有实例证据。新批次已迁动作/分析、四端 SDK、平台工具、媒体/录制回放、日志/诊断、文件、调试与走查；这些新能力待统一验证。
 - 原始参考：coowise2 `cf21b70aca77c2fc8b5d1a461fbe3c9cce4e26e4` 上的新运行骨架；不链接旧 Server/Gateway。
-- 当前持续按功能域迁入代码、编译后提交推送；不再逐插件停下来执行设备测试。
+- 2026-11-05 本轮收口于 P18 离线走查；按用户要求停止新增迁移批次，交由下一位 Agent 接手。完整目标尚未完成，下表所有未完成项继续保留。
+- 后续仍按功能域迁入代码、最小检查后提交推送，设备与完整回归统一后置。建议下一批先接 P19 catalog 插件装配，再推进 P20 消费界面；这是接手建议，不改变 K1、P07–P17、P21–P25、原生和业务适配的剩余范围。
 
 ## 完整功能范围
 
@@ -35,7 +36,7 @@
 | P15 | 日志文件：三端日志、过滤/轮转/离线 marker、文件传输与 scope | SDK 事件/三端限时日志/文件 scope 与受控传输已接线；持久轮转/marker/远程 upload 待迁，统一验证后置 |
 | P16 | 平台诊断：崩溃、进程、定位、受控 exec、底层工具就绪 | iOS 真机进程/崩溃列表与受控报告读取已接线；定位/exec/其余平台待迁，统一验证后置 |
 | P17 | 调试控制：watcher、系统弹窗、popup shield、设计模式与保护状态租约 | 双端 App watcher/设计模式、iOS popup shield 临时租约已接线；系统弹窗/安全窗口/console 控制待迁，统一验证后置 |
-| P18 | 走查：标注/评论/状态、证据导出、复验关联 | 待实现 |
+| P18 | 走查：标注/评论/状态、证据导出、复验关联 | 离线服务/CLI/MCP、形状绑定/测距、评论/状态/复验证据、SVG/完整包导入导出已接线；交互界面、截图合成/裁剪、录制时间锚待接 |
 | P19 | 设计 Token：catalog、匹配/归属、写死值证据、多模式版本、覆盖率 | 算法与工具已迁；catalog 插件装配/界面待接 |
 | P20 | 组织界面：多标签/快照、世界画布/泳道、设备墙、移动端布局 | 待实现 |
 | P21 | Agent：AgentChat、ACP/多 Agent、文件与 diff、会话和选择上下文 | 待实现 |
@@ -221,3 +222,12 @@
 - watcher 开启后，既有采集/查询闸门可能自动点击 App 元素；显式处理要求当前持有 watcher 租约，过去的点击不随释放撤销。系统权限弹窗的设备面 watcher、window-secure/console 临时控制、触点控制尚未接入本入口。
 - 最小验证：`pnpm typecheck && pnpm build`、`pnpm exec vitest run test/debug.test.ts`（1 项：使用权/平台能力/工具 schema/holder 隐私/断线 unknown 不重试）通过；Android `:facet-sdk:assembleDebug`、iOS Simulator arm64/x86_64 build 通过。
 - Swift 原生到期/互斥/基线保留用例 1 项通过：在临时 SwiftPM 包中链接同一 Sources，只加入 DebugLeasesTests。原目录 `swift test --filter DebugLeasesTests` 会编译全部测试，因既有 VirtualViewTreeCollectorTests 在 macOS 引用了 UIKit-only 类型而失败；未将它计为通过，完整原生测试适配留到统一回归。无装机、无新设备动作、无全量回归；hook 的真实系统权限效果仍待统一设备验收。
+
+
+### P18 · 走查与证据交付（待统一产品验证）
+
+- 直接迁入原 protocol 的 shape geometry、target-nodes、ref-ancestry、状态图与 snapshot/review-screenshot SVG 算法；适配 Facet 不可变证据与原生树，不依赖旧 Server/Web/Hub。六种形状、subject/reference 多节点、area、逻辑坐标、节点边测距与命名空间扩展保留；几何建议不冒充遮挡/真实输入命中。
+- 独立 reviews 插件保存文本、评论、结论历史、复验记录、execution/stale；创建 requestId 去重，更新/删除要求 revision，目录锁内重读后原子替换，避免短命 CLI 覆盖对方修改。损坏库明确失败，不清空重建；每库 5000 条/8 MiB，每条 256 KiB。证据在创建/关联时固定，显式删除仍允许，list 会显示 evidenceMissing；删除走查不自动解除证据固定。
+- 新增 8 个 `facet_review_*` 工具。CLI/MCP actor 固定 agent，只能置 open/fixed-pending-review；受信入口可调用 user 路径，verified 必须关联 passed 复验声明与实际存在的同 App/平台证据。这里校验的是关联与声明，未运行测试或替代人工结论；带身份认证的人工 UI 仍待接入，Node 插件间 actor/namespace 不是 OS 权限隔离。
+- 专用 review ZIP 携带记录、原始/复验证据包、逻辑坐标 SVG 覆盖层；最多 100 条/8 份证据/64 MiB（包含内层展开预算）。导入重分配本地主键/证据 ID，按 origin store/id 去重，保留本地修改；导入结论标记 imported，不当成本机复核。证据与走查分开落盘，失败可能留下已导入的固定证据，错误给出 ID；最终提交/清理失败时应先回读再清理。普通 evidence_export 不自动附加走查，使用 review_export。
+- `pnpm typecheck && pnpm build`、`pnpm exec vitest run test/reviews.test.ts`：2 项通过，覆盖完整离线往返、两个运行实例竞争、状态边界、几何测距、SVG 文本转义、缺失证据、导入篡改与损坏库不覆盖。未跑设备/全量回归；Web 编辑器、人工入口、截图烧录/裁剪、录制视频时间锚和 Hub 同步仍待后续插件。

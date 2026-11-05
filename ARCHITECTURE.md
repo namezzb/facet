@@ -181,7 +181,7 @@ sequenceDiagram
 |---|---|---|
 | `empty` | 空插件集合 | 已实现：检查运行时后退出，无监听 |
 | `inspector` | 时钟示例、依赖消费者、运行态检查器 | 已实现：目前只演示插件机制 |
-| `local-agent` / `offline-agent` | CLI/MCP、观测查询、证据；在线模式增加 SDK | 已实现只读链路与本机使用权；动作等后续接入 |
+| `local-agent` / `offline-agent` | CLI/MCP、观测查询、证据；在线模式增加 SDK | 只读链路与本机使用权已有实例证据；动作及其他能力按账本迁入 |
 | `offline-review` | 文件证据读取、查询、走查 UI | 目标：无设备连接、Gateway 和设备使用权依赖 |
 | `device-inspector` / `workbench` | 设备检查器；按需加媒体、画布、AgentChat、代码工作区 | 已实现 iOS 只读检查器；完整工作台待迁移 |
 | `device-host` / `remote-client` | 前者拥有设备与远程导出；后者使用远程代理 | 目标：共享设备场景才部署远程主机与可选 relay/Hub |
@@ -208,7 +208,7 @@ Web 的 Panel / overlay 通过可声明的扩展槽位接入，页面选择的�
 | 已实现 | 两个 profile；示例时钟/消费者；loopback HTTP 和运行态 UI 插件；独立启动、复用、停止，不接旧 Core/Gateway |
 | 已验证 | 迁移前已有 13 项包测试和浏览器验证；新仓逐项验证记录见 PROGRESS.md |
 | 已新增 | SDK WebSocket 直连、iOS 原生观测、离线节点查询、证据文件/ZIP、CLI/MCP 统一工具目录、真实设备 Web 检查器、本机持久租约/FIFO/任务身份；真实 Demo 验收与平台范围见 PROGRESS.md |
-| 已迁代码待统一验证 | 受控输入/语义动作/等待、离线分析/设计 Token、三端观测与原生请求插件、平台清单/App 管理、限时媒体帧证据、SDK 事件缓冲；原生构建范围见 PROGRESS.md |
+| 已迁代码待统一验证 | 受控输入/语义动作/等待、离线分析/设计 Token、三端观测与原生请求插件、平台清单/App 管理、限时媒体帧证据、SDK 事件缓冲、录制回放、日志/诊断/文件、临时调试与离线走查；构建与验收范围见 PROGRESS.md |
 | 尚待完成 | 原生异步资源进一步拆分、完整媒体/系统设备工作流、权限隔离、多作用域、跨进程协议、外部插件分发及其余产品功能 |
 
 代码位置：[`runtime/contracts.ts`](src/runtime/contracts.ts) 定义插件接入面，[`runtime/host.ts`](src/runtime/host.ts) 封装运行机制，[`plugins/`](src/plugins) 放能力，[`profiles.ts`](src/profiles.ts) 做装配，[`main.ts`](src/main.ts) 负责启动。

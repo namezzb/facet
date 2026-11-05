@@ -69,6 +69,7 @@ pnpm facet --control tools
 - 四端原生源码与业务扩展边界：[sdk/README.md](sdk/README.md)。
 - 按需设备发现：`--platform-tools` 加载 Android / Harmony / iOS Simulator / iOS 真机的清单与 doctor 插件；默认无轮询。
 - 系统日志与诊断：三端按 App 采集日志；iOS 真机进程/崩溃报告通过独立插件提供。
+- 离线走查：`facet_review_*` 提供标注、评论、状态/复验关联与完整证据包。
 - 临时调试：`facet_debug_status` / `facet_debug_control`，双端 App watcher/设计模式与 iOS popup shield。
 - 文件：按平台提供 `files_scopes` / `files_list`，加 `--control` 后提供 `files_transfer`。
 
@@ -148,3 +149,17 @@ pnpm facet --sdk-url ws://127.0.0.1:47300 call facet_debug_status
 - `{"kind":"designMode","enabled":true,"ttlMs":30000}`：复用端侧设计模式租约；保持 MCP/检查器连接才能持续生效。
 
 临时配置只在 App 内存中存在，TTL 最多 60 秒并按剩余主机租约收紧；到期恢复当前基线配置。CLI 退出不会立即撤销 watcher/popup 覆盖，task close 也不是远程立即撤销；提前结束请在租约仍有效时 release。watcher 会点击 App 元素，并可在后续查询前自动处理弹窗，已执行的点击不可撤销。当前没有原生跨主机 fence；系统弹窗 watcher、安全窗口和 console 控制仍待接入，平台能力由 status 实际目录决定。
+
+
+离线走查可直接使用已保存证据：
+
+```bash
+pnpm facet call facet_review_create --input '{"requestId":"review-001","evidenceId":"EVIDENCE_UUID","text":"检查按钮间距","shape":{"kind":"rect","rect":{"x":10,"y":20,"w":80,"h":30}}}'
+pnpm facet call facet_review_list
+```
+
+支持 pin/rect/ellipse/arrow/freehand/text 六种形状，坐标使用快照的 pt/dp/vp。可显式给 nodes，或由几何算法建议 subject/reference；测距可绑定节点边。`facet_review_get` 读取 revision，`facet_review_change` 按该版本编辑、评论或更新状态，竞争写入会报冲突。
+
+CLI/MCP 固定按 Agent 身份工作，结论只能置 open/fixed-pending-review；execution 和 stale 独立。复验可关联另一份证据并记录结果声明，人工终审入口尚待接入。`facet_review_overlay` 返回独立 SVG 标注层；`facet_review_export` / `import` 交付标注、评论和原始/复验证据，重复导入保留本地版本。导入结论保留 imported 来源，未冒充本机验证。
+
+走查会固定关联证据；删除走查不会自动删除或解除固定证据。若证据被显式删除，list 会报告缺失。普通 evidence_export 只导出证据；需要走查内容请用 review_export。当前尚无 Web 标注编辑、截图合成/裁剪和录制视频时间锚。
