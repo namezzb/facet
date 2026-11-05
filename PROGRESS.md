@@ -32,7 +32,7 @@
 | P11 | 视觉与渲染：样式/字体/布局、遮挡/输入/绘制事实、裁剪/取色/测距/diff | 边距/视觉事实/diff 已迁；其余待实现，统一验证后置 |
 | P12 | 关联数据：self/subtree、共享数据、来源、未知扩展数据保留 | 已迁代码待统一验证 |
 | P13 | LiveView：编码/降级、有界队列、音频、触点、媒体诊断 | 限时原生帧采集/证据已接线，统一验证后置；持续播放/系统流/完整音频触点待迁 |
-| P14 | 录制回放：操作时间线/快照、视频/抽帧/标注、导入导出、replay | 被动交互录制、离线时间线/候选导出、受控顺序回放已接线；视频合包/抽帧/标注待迁，设备验证后置 |
+| P14 | 录制回放：操作时间线/快照、视频/抽帧/标注、导入导出、replay | 被动交互录制、离线时间线/候选导出、受控顺序回放、媒体帧→MP4 封装已接线（JPEG/H.264 本机 ffmpeg 实例通过）；抽帧标注/逐步快照合包待迁，设备验证后置 |
 | P15 | 日志文件：三端日志、过滤/轮转/离线 marker、文件传输与 scope | SDK 事件/三端限时日志/文件 scope 与受控传输已接线；持久轮转/marker/远程 upload 待迁，统一验证后置 |
 | P16 | 平台诊断：崩溃、进程、定位、受控 exec、底层工具就绪 | iOS 真机进程/崩溃列表与受控报告读取已接线；受控 exec 逃生舱已接入（只读判定命令级验证）；定位/其余平台待迁，统一验证后置 |
 | P17 | 调试控制：watcher、系统弹窗、popup shield、设计模式与保护状态租约 | 双端 App watcher/设计模式、iOS popup shield 临时租约已接线；系统弹窗/安全窗口/console 控制待迁，统一验证后置 |
@@ -287,3 +287,9 @@
 - 接线：Android inventory 失败把证据挂进 FacetError details（`adbServerAck`），失败 code/message 保持原样；doctor 失败经 `PlatformDoctor.evidence` 返回（契约新增可选字段）。与原实现的差异如实记录：lsof 失败（无输出或非 0）一律降级为空数组，Facet 受限执行器不保留失败时的部分输出。
 - 空日志文件是线索（server 连一行都没写就死了）记为 `(empty)`；没自报路径与读不到互斥区分。
 - 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 59 项（新增 4 项：路径提取、lsof 解析、取证永不抛与降级语义、有界尾部读取）。真实 ACK 失败场景未复现实例；配对与 SDK 发现仍待迁。
+
+### P14 · 媒体帧→MP4 视频封装（本机 ffmpeg 实例通过）
+
+- 迁入原 recording-muxer 的命令构造语义为 `facet_video_package` 离线工具：读取 `facet_media_capture` 证据的 `media.json` 与帧资产，H.264 原始流直通 remux（`-c copy` 不重编码），JPEG 按相邻采集时刻差构造 concat 清单重编码为 H.264（`-fps_mode vfr`——ffmpeg 9 已移除 `-vsync`，如实适配；奇数尺寸 pad 到偶数）。混合 codec、缺 media.json、缺资产、坏 JSON 明确拒绝。
+- 输出新证据复用原快照保持自包含：`video.mp4`（≤64 MiB、ftyp 校验）+ `package.json`（facet.video.v1：来源证据/快照、codec、fps、帧数、时长及 durationSource——帧时间戳或帧数/fps，不冒充）。ffmpeg 由受限执行器管理（取消/超时/卸载排空），定位走 PATH 或 FACET_FFMPEG_BIN；无 ffmpeg 明确报 E_FFMPEG_MISSING。封装不修复丢帧/乱序。
+- 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 62 项（新增 3 项：argv/concat 节奏与转义/索引校验；本机 ffmpeg 实例——lavfi 生成红绿蓝 JPEG 帧封装出可二次解码的 MP4 证据并核对 manifest 时长 800ms；testsrc H.264 基本流直通 remux 成 MP4）。抽帧标注、逐步快照合包、录制视频时间锚仍待迁；真实设备采集流的封装未验证。

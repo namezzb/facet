@@ -27,6 +27,7 @@ import { iosUsbDeviceManagementPlugin } from './plugins/device-management/ios-us
 import { deviceManagementToolsPlugin } from './plugins/tools/device-management.js';
 import { eventsPlugin } from './plugins/events/index.js';
 import { mediaPlugin } from './plugins/media/index.js';
+import { videoPackagePlugin } from './plugins/media/package.js';
 import { eventsToolsPlugin, mediaToolsPlugin } from './plugins/tools/streams.js';
 import { recordingAnalysisPlugin } from './plugins/recording/analysis.js';
 import { recordingCapturePlugin } from './plugins/recording/capture.js';
@@ -46,7 +47,7 @@ import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
 export function agentProfile(options: { directory: string; sdkUrl?: string; expectedApp?: string; control?: boolean; authorityDirectory?: string; platformTools?: boolean; designCatalog?: string }): PluginDefinition[] {
-  const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin(), inspectionPlugin(), inspectionToolsPlugin(), designTokensPlugin(), tokenToolsPlugin(), recordingAnalysisPlugin(), recordingAnalysisToolsPlugin(), reviewsPlugin(resolve(options.directory, 'reviews')), reviewToolsPlugin()];
+  const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin(), inspectionPlugin(), inspectionToolsPlugin(), designTokensPlugin(), tokenToolsPlugin(), videoPackagePlugin(), recordingAnalysisPlugin(), recordingAnalysisToolsPlugin(), reviewsPlugin(resolve(options.directory, 'reviews')), reviewToolsPlugin()];
   if (options.designCatalog) plugins.push(tokenCatalogFilePlugin(options.designCatalog), catalogTokenToolsPlugin());
   if (options.platformTools) for (const platform of ['android', 'harmony', 'ios-simulator'] as const) {
     plugins.push(platformPlugin(platform), platformToolsPlugin(platform), deviceManagementPlugin(platform, options.control), deviceManagementToolsPlugin(platform, options.control));
