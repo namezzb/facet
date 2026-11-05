@@ -25,16 +25,20 @@ import { deviceManagementToolsPlugin } from './plugins/tools/device-management.j
 import { eventsPlugin } from './plugins/events/index.js';
 import { mediaPlugin } from './plugins/media/index.js';
 import { eventsToolsPlugin, mediaToolsPlugin } from './plugins/tools/streams.js';
+import { recordingAnalysisPlugin } from './plugins/recording/analysis.js';
+import { recordingCapturePlugin } from './plugins/recording/capture.js';
+import { replayPlugin } from './plugins/replay/index.js';
+import { recordingAnalysisToolsPlugin, recordingCaptureToolsPlugin, replayToolsPlugin } from './plugins/tools/recording.js';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
 export function agentProfile(options: { directory: string; sdkUrl?: string; expectedApp?: string; control?: boolean; authorityDirectory?: string; platformTools?: boolean }): PluginDefinition[] {
-  const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin(), inspectionPlugin(), inspectionToolsPlugin(), designTokensPlugin(), tokenToolsPlugin()];
+  const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin(), inspectionPlugin(), inspectionToolsPlugin(), designTokensPlugin(), tokenToolsPlugin(), recordingAnalysisPlugin(), recordingAnalysisToolsPlugin()];
   if (options.platformTools) for (const platform of ['android', 'harmony', 'ios-simulator'] as const) {
     plugins.push(platformPlugin(platform), platformToolsPlugin(platform), deviceManagementPlugin(platform, options.control), deviceManagementToolsPlugin(platform, options.control));
   }
   if (options.sdkUrl || options.control) plugins.push(authorityPlugin({ directory: options.authorityDirectory ?? resolve(homedir(), '.facet/control') }), authorityToolsPlugin());
-  if (options.sdkUrl) plugins.push(sdkPlugin({ url: options.sdkUrl, enableInput: true, enableCapabilities: true, enableMedia: true, ...(options.expectedApp ? { expectedApp: options.expectedApp } : {}) }), observeSdkPlugin(), liveToolsPlugin(options), inputToolsPlugin(), actionsPlugin(resolve(options.directory, 'actions')), actionToolsPlugin(), sdkToolsPlugin(), eventsPlugin(), eventsToolsPlugin(), mediaPlugin(), mediaToolsPlugin());
+  if (options.sdkUrl) plugins.push(sdkPlugin({ url: options.sdkUrl, enableInput: true, enableCapabilities: true, enableMedia: true, ...(options.expectedApp ? { expectedApp: options.expectedApp } : {}) }), observeSdkPlugin(), liveToolsPlugin(options), inputToolsPlugin(), actionsPlugin(resolve(options.directory, 'actions')), actionToolsPlugin(), sdkToolsPlugin(), eventsPlugin(), eventsToolsPlugin(), mediaPlugin(), mediaToolsPlugin(), recordingCapturePlugin(), recordingCaptureToolsPlugin(), replayPlugin(resolve(options.directory, 'replays')), replayToolsPlugin());
   return plugins;
 }
 

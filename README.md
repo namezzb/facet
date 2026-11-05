@@ -65,6 +65,7 @@ pnpm facet --control tools
 - 离线分析：`facet_spacing`、`facet_associated`、`facet_visual`、`facet_diff`、`facet_design_tokens`。
 - SDK 扩展：`facet_sdk_read`、`facet_capabilities`、`facet_capability_invoke`。
 - 媒体与事件：`facet_media_capture` 保存短时 JPEG/H.264 原始帧证据；`facet_events` 查询当前连接的有界事件缓冲。
+- 录制与回放：`facet_record_events`、`facet_record_timeline`、`facet_replay_export`、`facet_replay`。
 - 四端原生源码与业务扩展边界：[sdk/README.md](sdk/README.md)。
 - 按需设备发现：`--platform-tools` 加载 Android / Harmony / iOS Simulator 的清单与 doctor 插件；默认无轮询。
 
@@ -90,3 +91,18 @@ pnpm facet --platform-tools --control tools
 当前租约按明确的平台 serial 仲裁，尚未与 SDK 自报 ID、USB/网络别名归并；不能宣称所有连接共享同一物理设备租约。新命令待设备验证，acknowledged 仅表示命令返回；发送后失败保留 unknown，无自动重试或请求去重。
 
 媒体采集需 SDK 的 task/lease，默认 2 秒、最多 30 帧/8 MiB。可调整 durationMs/configuration/maxFrames/maxBytes；结束后尝试 stopLiveView，返回 stopAcknowledged、实际 codec/backend 和缺帧计数。证据附件包含原始帧及 media.json，可通过已有证据工具读取/导出。树与媒体分别采集；目前未封装播放文件或提供持续预览。事件缓冲适合常驻 MCP，会话重建后游标重置，不主动开启原生日志。
+
+交互录制被动接收 SDK 的 userInteraction，保存起始树和 recording.json，最多 60 秒/2000 步/2 MiB。只覆盖 SDK 实际上报的事件；零事件不证明没有交互。时间线/候选脚本可离线读取，并随证据 ZIP 导入导出；视频与逐步快照尚未合并。
+
+`facet_replay` 需要 task/lease/requestId，接收明确的 `facet.replay.v1` 脚本，例如：
+
+```json
+{"schema":"facet.replay.v1","steps":[
+  {"kind":"wait","selector":{"op":"match","by":"testId","value":"login"},"condition":"present"},
+  {"kind":"action","selector":{"op":"match","by":"testId","value":"login"},"action":{"kind":"tap"}},
+  {"kind":"assert","selector":{"op":"match","by":"text","value":"Welcome"},"count":1},
+  {"kind":"snapshot","title":"after login"}
+]}
+```
+
+执行顺序固定，首个失败/unknown 后跳过剩余步骤；requestId 在数据目录持久去重，进程中断不自动重放。assert 使用查询契约判定数量，未知状态不补默认值。`facet_replay_export` 返回待审阅候选，坐标单位、文本插入/替换和推断等待/断言需明确后再编写上述执行格式。
