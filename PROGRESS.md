@@ -6,7 +6,7 @@
 
 ## 当前工作
 
-- 独立运行骨架、SDK 直连、iOS 原生观测、离线查询和证据存储已通过实例验收；CLI/MCP 与真实设备 Web 检查器已通过实例；本机使用权已通过跨进程实例；下一项是受控动作。
+- 骨架、iOS 只读链路、证据、CLI/MCP/Web、本机使用权已有实例证据。新批次已迁受控动作、离线分析、设计 Token、四端 SDK 与原生扩展桥；这些新能力待统一验证。
 - 原始参考：coowise2 `cf21b70aca77c2fc8b5d1a461fbe3c9cce4e26e4` 上的新运行骨架；不链接旧 Server/Gateway。
 - 当前批次先迁受控动作与离线分析，再迁端侧模块；不再逐插件停下来执行设备测试。
 
@@ -134,3 +134,9 @@
 - 移除私有 Maven、MTL/tcpkg 发布依赖；Harmony 接口切换仓内依赖。Android 业务 recorder 反射改 appStateProvider；虚拟树改显式 registerVirtualCollector 或配置工厂。
 - Android JNI 只迁源码；namespace 已更改，旧 .so 不复用，可用 -PfacetPaintInspector 重建。没有声明绘制探针已经可用。
 - **验证等级：源码迁入 + 静态路径/依赖检查。未执行原生构建、原生测试或装机。** 原生单体 dispatcher 尚需继续拆为细粒度插件，其他分支的 Compose/SwiftUI 专项 collector 没有冒充已迁。
+
+### P08 / P15 / 原生扩展入口（待统一验证）
+
+- 新增 `facet_sdk_read` / `facet_capabilities` / `facet_capability_invoke`，读取 SDK 事件、console、窗口与调试状态；动态查询原生 registry 的版本/方法/readiness，调用前再次检查实际声明。
+- 原生扩展调用独立契约，统一经过任务/租约/会话/设备身份校验；不解释业务 payload、不执行 rawCommand、不做写入重试。requestId 用于原生关联，当前不承诺此入口持久去重或远端执行 fence。
+- `pnpm typecheck && pnpm build` 通过；未执行新扩展调用。原生日志启停、事件订阅、跨平台设备发现、文件与系统工具仍待接线。

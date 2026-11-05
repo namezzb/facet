@@ -7,6 +7,7 @@ export interface SdkOptions {
   url: string;
   expectedApp?: string;
   enableInput?: boolean;
+  enableCapabilities?: boolean;
   connectTimeoutMs?: number;
   requestTimeoutMs?: number;
   maxPending?: number;
@@ -106,6 +107,11 @@ export class SdkSocket {
   input(params: Record<string, unknown>, options: ReadOptions): Promise<unknown> {
     if (!this.options.enableInput) throw new FacetError('E_SDK_READ_ONLY', 'Input is not enabled in this profile');
     return this.request('inputCommand', params, options, true);
+  }
+
+  invokeCapability(params: Record<string, unknown>, options: ReadOptions): Promise<unknown> {
+    if (!this.options.enableCapabilities) throw new FacetError('E_SDK_READ_ONLY', 'Native capabilities are not enabled');
+    return this.request('devicePluginInvoke', params, options, true);
   }
 
   private async request(method: string, params: Record<string, unknown>, options: ReadOptions, write: boolean): Promise<unknown> {

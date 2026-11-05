@@ -58,3 +58,12 @@ pnpm facet --control tools
 ```
 
 创建任务返回私密 `proof`；claim/renew/release 携带该 proof 和授予的 lease。结束时调用 `facet_task_close`，否则按 TTL 回收。默认机器级目录 `~/.facet/control`；只有使用同一目录的 Facet 进程互斥，原生 SDK / 远端 fence 仍待迁移。
+
+当前快速迁移批次已接入以下代码，**尚未统一实例验证**：
+
+- 受控输入与动作：`facet_input`、`facet_action`、`facet_wait`。
+- 离线分析：`facet_spacing`、`facet_associated`、`facet_visual`、`facet_diff`、`facet_design_tokens`。
+- SDK 扩展：`facet_sdk_read`、`facet_capabilities`、`facet_capability_invoke`。
+- 四端原生源码与业务扩展边界：[sdk/README.md](sdk/README.md)。
+
+`facet_action` 的 sessionId 可省略，绑定本次 CLI/MCP 连接；requestId 必填，重复请求不重新执行。动作需先创建 task，并对 `facet_target` 返回的 authorityTarget 取得 lease。`acknowledged` 是 SDK 回执；只有 fill/clear 读回一致才返回 `verified`。

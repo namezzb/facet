@@ -3,11 +3,12 @@ import type { PluginDefinition } from '../../runtime/contracts.js';
 import type { SdkOptions } from './client.js';
 import { authority } from '../../contracts/authority.js';
 import { sdkInput } from '../../contracts/input.js';
+import { nativeCapabilities } from '../../contracts/capabilities.js';
 
 export function sdkPlugin(options: SdkOptions): PluginDefinition {
   return {
     id: 'builtin.sdk-ws', title: 'SDK 直连', description: '读取真实 App SDK；管理连接、请求期限与清理。',
-    provides: options.enableInput ? [sdkConnection, sdkInput] : [sdkConnection], requires: options.enableInput ? [authority] : [],
+    provides: [sdkConnection, ...(options.enableInput ? [sdkInput] : []), ...(options.enableCapabilities ? [nativeCapabilities] : [])], requires: options.enableInput || options.enableCapabilities ? [authority] : [],
     load: async () => {
       const { SdkSocket } = await import('./client.js');
       return { async activate(ctx) {
@@ -21,6 +22,10 @@ export function sdkPlugin(options: SdkOptions): PluginDefinition {
         if (options.enableInput) {
           const { controlledInput } = await import('./input.js');
           ctx.provide(sdkInput, controlledInput(socket, ctx.use(authority), ctx.signal));
+        }
+        if (options.enableCapabilities) {
+          const { createCapabilities } = await import('./capabilities.js');
+          ctx.provide(nativeCapabilities, createCapabilities(socket, ctx.use(authority), ctx.signal));
         }
       } };
     },
