@@ -9,7 +9,7 @@ import { agentProfile } from '../src/profiles.js';
 import { evidence, type EvidenceAsset } from '../src/contracts/evidence.js';
 import { toolCatalog } from '../src/contracts/tools.js';
 import { normalizeSdk } from '../src/plugins/observe-sdk/normalize.js';
-import { h264RemuxArgs, jpegConcat, jpegEncodeArgs, parseMediaIndex } from '../src/adapters/media/video-package.js';
+import { h264RemuxArgs, jpegConcat, jpegEncodeArgs, parseMediaIndex, frameArgs, readVideoPackage } from '../src/adapters/media/video-package.js';
 
 const run = promisify(execFile);
 const roots: string[] = []; const hosts: Runtime[] = [];
@@ -89,6 +89,63 @@ it('packages real JPEG frames into a playable MP4 evidence (local ffmpeg)', { ti
   await run('ffmpeg', ['-y', '-i', verify, '-f', 'null', '-'], { timeout: 15000 });
   const manifest = JSON.parse(Buffer.from(packaged.assets.find(asset => asset.name === 'package.json')!.bytes).toString());
   expect(manifest).toMatchObject({ schema: 'facet.video.v1', codec: 'jpeg', frames: 3, durationMs: 800, source: { snapshotId: snapshotId.id } });
+});
+
+it('extracts a frame at a requested moment from the packaged video (local ffmpeg)', { timeout: 60000 }, async () => {
+  if (!await ffmpegAvailable()) return;
+  const work = await mkdtemp(join(tmpdir(), 'facet-frame-src-')); roots.push(work);
+  const base = '2026-11-05T00:00:00.000Z';
+  const frames: Array<{ asset: string; bytes: Buffer; receivedAt: string; codec: 'jpeg' | 'h264'; width?: number; height?: number }> = [];
+  for (const [i, color] of ['red', 'green', 'blue'].entries()) {
+    const file = join(work, `frame-${i}.jpg`);
+    await run('ffmpeg', ['-y', '-f', 'lavfi', '-i', `color=${color}:s=64x64:d=1`, '-frames:v', '1', file], { timeout: 15000 });
+    frames.push({ asset: `frame-${String(i + 1).padStart(4, '0')}.jpg`, bytes: await (await import('node:fs/promises')).readFile(file), receivedAt: new Date(Date.parse(base) + i * 400).toISOString(), codec: 'jpeg', width: 64, height: 64 });
+  }
+  const directory = await mkdtemp(join(tmpdir(), 'facet-frame-evidence-')); roots.push(directory);
+  const runtime = new Runtime('frame-fixture', agentProfile({ directory })); hosts.push(runtime);
+  await runtime.start();
+  const store = runtime.service(evidence)!;
+  const tools = runtime.service(toolCatalog)!;
+  const snapshotId = snapshot('media-frame');
+  const saved = await store.save(snapshotId, mediaAssets(frames, snapshotId.id), { title: '帧证据' });
+  const packaged = await tools.invoke('facet_video_package', { id: saved.id });
+  expect(packaged.ok).toBe(true); if (!packaged.ok) throw new Error(packaged.error.message);
+  const videoId = (packaged.data as { evidence: { id: string } }).evidence.id;
+
+  // 语义为 atMs 起首个可解码帧（seek 对齐帧时间戳）：0→红、400→绿、600→蓝。
+  const centerPixel = async (jpgBytes: Uint8Array): Promise<number[]> => {
+    const { writeFile } = await import('node:fs/promises');
+    const path = join(work, `pixel-${Math.random().toString(36).slice(2, 8)}.jpg`);
+    await writeFile(path, jpgBytes);
+    const rgb = await run('ffmpeg', ['-i', path, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { timeout: 15000, maxBuffer: 1024 * 1024, encoding: 'buffer' } as never);
+    const center = 64 * 32 * 3 + 32 * 3;
+    return [rgb.stdout[center], rgb.stdout[center + 1], rgb.stdout[center + 2]];
+  };
+  for (const [atMs, dominant] of [[0, 0], [400, 1], [600, 2]] as const) {
+    const frame = await tools.invoke('facet_video_frame', { id: videoId, atMs });
+    expect(frame.ok).toBe(true); if (!frame.ok) throw new Error(frame.error.message);
+    const frameEvidence = await store.load((frame.data as { evidence: { id: string } }).evidence.id);
+    const jpg = frameEvidence.assets.find(asset => asset.name === 'frame.jpg')!;
+    expect(jpg.bytes[0]).toBe(0xff); expect(jpg.bytes[1]).toBe(0xd8);
+    // 编解码往返存在 range 损耗（绿色通道衰减到 ~129），被验证的事实是抽到正确时刻的帧：
+    // 期望通道显著主导，其余通道接近零。
+    const pixel = await centerPixel(jpg.bytes);
+    pixel.forEach((channel, i) => {
+      if (i === dominant) expect(channel).toBeGreaterThan(100);
+      else expect(channel).toBeLessThan(50);
+    });
+  }
+  const green = await tools.invoke('facet_video_frame', { id: videoId, atMs: 400 });
+  const frameEvidence = await store.load((green.data as { evidence: { id: string } }).evidence.id);
+  const frameJson = JSON.parse(Buffer.from(frameEvidence.assets.find(asset => asset.name === 'frame.json')!.bytes).toString());
+  expect(frameJson).toMatchObject({ schema: 'facet.video-frame.v1', atMs: 400, source: { videoEvidenceId: saved.id } });
+
+  // 时刻超时长如实拒绝。
+  expect(frameArgs(600, '/tmp/a.mp4', '/tmp/b.jpg')).toEqual(['-y', '-ss', '0.600', '-i', '/tmp/a.mp4', '-frames:v', '1', '/tmp/b.jpg']);
+  const beyond = await tools.invoke('facet_video_frame', { id: videoId, atMs: 9000 });
+  expect(beyond).toMatchObject({ ok: false, error: { code: 'E_VIDEO_FRAME', message: expect.stringContaining('exceeds') } });
+  // 非视频证据明确拒绝。
+  expect(() => readVideoPackage({ assets: [], summary: { assets: [] }, snapshot: snapshotId } as never)).toThrow('video package');
 });
 
 it('remuxes a real H.264 elementary stream without re-encoding (local ffmpeg)', { timeout: 60000 }, async () => {

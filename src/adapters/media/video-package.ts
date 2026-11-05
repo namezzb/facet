@@ -85,3 +85,35 @@ export function jpegConcat(entries: ReadonlyArray<{ path: string; receivedAt: st
 export function jpegEncodeArgs(concatPath: string, outputPath: string): string[] {
   return ['-y', '-f', 'concat', '-safe', '0', '-i', concatPath, '-fps_mode', 'vfr', '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outputPath];
 }
+
+/**
+ * 抽帧：`-ss` 置于输入前（MP4 有索引，先定位再顺序解码到该时刻）。时刻超出视频时长时
+ * ffmpeg 不产帧，由调用方按 manifest.durationMs 提前拒绝并如实报告，不冒充片头帧。
+ */
+export function frameArgs(atMs: number, input: string, output: string): string[] {
+  return ['-y', '-ss', (Math.max(0, atMs) / 1000).toFixed(3), '-i', input, '-frames:v', '1', output];
+}
+
+export interface VideoPackageManifest {
+  schema: 'facet.video.v1';
+  source: { evidenceId: string; snapshotId: string };
+  codec: 'jpeg' | 'h264';
+  fps: number;
+  frames: number;
+  durationMs: number;
+  durationSource: 'frame-timestamps' | 'frame-count';
+  frameCodecs: string[];
+  width?: number;
+  height?: number;
+}
+
+/** 读取视频证据的 package.json 与 video.mp4 资产；缺任一明确拒绝。 */
+export function readVideoPackage(record: EvidenceRecord): { manifest: VideoPackageManifest; video: EvidenceAsset } {
+  const manifestAsset = record.assets.find(item => item.name === 'package.json');
+  const video = record.assets.find(item => item.name === 'video.mp4');
+  if (!manifestAsset || !video) throw new FacetError('E_VIDEO_PACKAGE', 'Expected a video package evidence (video.mp4 + package.json) from facet_video_package');
+  let manifest: VideoPackageManifest;
+  try { manifest = JSON.parse(Buffer.from(manifestAsset.bytes).toString('utf8')) as VideoPackageManifest; } catch { throw new FacetError('E_VIDEO_PACKAGE', 'package.json is not valid JSON'); }
+  if (manifest.schema !== 'facet.video.v1') throw new FacetError('E_VIDEO_PACKAGE', 'Unsupported package schema');
+  return { manifest, video };
+}

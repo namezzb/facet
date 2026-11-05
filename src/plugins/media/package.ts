@@ -78,6 +78,43 @@ export function videoPackagePlugin(): PluginDefinition {
             }
           },
         }], ctx.signal);
+        ctx.use(toolCatalog).register([{
+          name: 'facet_video_frame', description: '从 facet_video_package 生成的视频证据抽一帧，保存为新的自包含证据（frame.jpg + frame.json）。语义是 atMs 起首个可解码帧（ffmpeg seek 对齐帧时间戳，非显示时刻区间）；超时如实拒绝，不冒充片头帧。需要 ffmpeg。', inputSchema: { type: 'object', properties: {
+            id: { type: 'string', pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' },
+            atMs: { type: 'integer', minimum: 0 },
+            title: { type: 'string', maxLength: 256 },
+          }, required: ['id', 'atMs'], additionalProperties: false },
+          annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+          run: async (a, signal) => {
+            const record = await store.load(a.id as string);
+            const { manifest, video } = media.readVideoPackage(record);
+            const atMs = a.atMs as number;
+            if (atMs > manifest.durationMs) throw new FacetError('E_VIDEO_FRAME', `atMs ${atMs} exceeds video duration ${manifest.durationMs}ms`);
+            const directory = await mkdtemp(join(tmpdir(), 'facet-frame-'));
+            try {
+              const ffmpeg = await media.findFfmpegBinary();
+              const execute = processes.executor(AbortSignal.any([ctx.signal, ...(signal ? [signal] : [])]));
+              const input = join(directory, 'video.mp4');
+              await writeFile(input, video.bytes);
+              const output = join(directory, 'frame.jpg');
+              await execute(ffmpeg, media.frameArgs(atMs, input, output), 60000);
+              const bytes = await readFile(output).catch(() => null);
+              if (!bytes || !bytes.byteLength || bytes.byteLength > 32 * 1024 * 1024 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+                throw new FacetError('E_VIDEO_FRAME', `No decodable frame at ${atMs}ms (静止流该时刻可能无帧)`);
+              }
+              const frameAsset: EvidenceAsset = { name: 'frame.jpg', mimeType: 'image/jpeg', bytes: new Uint8Array(bytes), capturedAt: record.summary.storedAt,
+                ...(manifest.width !== undefined ? { width: manifest.width } : {}), ...(manifest.height !== undefined ? { height: manifest.height } : {}) };
+              const manifestAsset: EvidenceAsset = { name: 'frame.json', mimeType: 'application/json', bytes: Buffer.from(JSON.stringify({
+                schema: 'facet.video-frame.v1', source: { evidenceId: record.summary.id, videoEvidenceId: manifest.source.evidenceId, snapshotId: manifest.source.snapshotId },
+                atMs, ...(manifest.width !== undefined ? { width: manifest.width } : {}), ...(manifest.height !== undefined ? { height: manifest.height } : {}),
+              }, null, 2)) };
+              const saved = await store.save(record.snapshot, [frameAsset, manifestAsset], { ...(typeof a.title === 'string' && a.title ? { title: a.title } : { title: `视频帧 ${atMs}ms · ${record.summary.id.slice(0, 8)}` }) });
+              return { evidence: saved, atMs, bytes: bytes.byteLength };
+            } finally {
+              await rm(directory, { recursive: true, force: true }).catch(() => {});
+            }
+          },
+        }], ctx.signal);
       } };
     },
   };
