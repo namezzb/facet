@@ -13,9 +13,12 @@
     "test": "vitest run",
     "start": "node dist/main.js",
     "dev": "node scripts/start.mjs",
-    "smoke": "node scripts/smoke-runtime.mjs"
+    "smoke": "node scripts/smoke-runtime.mjs",
+    "facet": "node dist/cli.js"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.29.0",
+    "ajv": "8.17.1",
     "cordis": "4.0.0-rc.12",
     "fflate": "0.8.2",
     "re2js": "2.8.6",
@@ -27,5 +30,8 @@
     "@types/ws": "8.18.1",
     "typescript": "5.8.3",
     "vitest": "3.2.4"
+  },
+  "bin": {
+    "facet": "dist/cli.js"
   }
 }

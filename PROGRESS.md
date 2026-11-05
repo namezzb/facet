@@ -6,7 +6,7 @@
 
 ## 当前工作
 
-- 独立运行骨架、SDK 直连、iOS 原生观测、离线查询和证据存储已通过实例验收；下一项是 CLI/MCP 入口。
+- 独立运行骨架、SDK 直连、iOS 原生观测、离线查询和证据存储已通过实例验收；CLI/MCP 已通过实例；下一项是设备 Web 检查器。
 - 原始参考：coowise2 `cf21b70aca77c2fc8b5d1a461fbe3c9cce4e26e4` 上的新运行骨架；不链接旧 Server/Gateway。
 - 先实现 SDK 直连，再观测查询、证据、CLI、设备检查器；每个插件通过实例后再推进下一个。
 
@@ -21,7 +21,7 @@
 | P02a | iOS 观测插件：full/minimal、不可变快照、来源/host/坐标、未知事实、内存上限 | 实例通过 |
 | P02b | 查询插件：selector、strict、detail、几何候选、离线快照 | 实例通过；渲染状态条件待 P11 |
 | P03 | 证据存储：快照/文件引用、历史、导入导出、保留策略、离线读取 | 实例通过 |
-| P04 | CLI/MCP：一致工具契约、结构化输出、诊断、取消 | 待实现 |
+| P04 | CLI/MCP：一致工具契约、结构化输出、诊断、取消 | 实例通过：当前已迁能力 |
 | P05 | Web 检查器：树/截图/选择/属性/关联数据、运行态管理 | 待实现 |
 | P06 | 使用权：claim/release、续租/fence、任务所有权、排队/观众 | 待实现 |
 | P07 | 动作：语义定位、重验证、输入/按键/焦点、等待、取消、回执与结果未知 | 待实现 |
@@ -84,3 +84,10 @@
 - `node scripts/smoke-evidence.mjs --url ws://127.0.0.1:47300 --app com.coowise.demo.coowise`：真实 iOS 154 节点、479367 字节 PNG；停止全部插件后仅启动存储/查询，磁盘回读、离线查询、ZIP 往返、截图哈希、pin/保留策略均 PASS。
 - 标题默认 pin；按字节/数量/年龄显式 prune，保留 pinned 与最新证据，超额如实报告。截图有独立采集时刻，不宣称与树原子同步。新格式不做旧包兼容；走查/分享的自动 pin 在各自插件接入时实现。
 - 按用户最新要求：迁移优先，每插件 typecheck/build + 一次真实实例验证；只新增高风险边界测试，全量测试放到阶段收尾。
+
+### P04 · CLI / MCP 入口
+
+- 同一工具目录向 CLI 与 MCP 暴露当前 12 项离线工具、2 项在线工具；严格 JSON Schema、统一 callId/result/error；注册跟随所属插件的 AbortSignal 清理，不在卸载阶段调用已失效的服务引用。
+- `pnpm typecheck && pnpm build`；新增 1 项高风险边界测试，覆盖参数错误、调用取消、提供者停用后的在途取消/工具撤销和重新激活。
+- `node scripts/smoke-entrypoints.mjs --url ws://127.0.0.1:47300 --app com.coowise.demo.coowise`：CLI 真采集 154 节点与 PNG、正常退出；独立 CLI 离线查询；官方 MCP Client 启动真实 stdio 子进程、初始化、目录一致、同证据查询、错误输出与进程退出均 PASS。
+- `node dist/cli.js` 或 `pnpm facet`；无 SDK URL 时只加载离线插件，无 HTTP/Gateway。MCP 使用固定 1.29.0 SDK，HTTP/远程入口留待 P24。取消传递到 SDK；已开始的原子存储事务等待真实结果，不把已提交写入误报取消。完整内核调用边界仍属 K1。

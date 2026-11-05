@@ -28,3 +28,15 @@ node scripts/smoke-sdk.mjs --url ws://127.0.0.1:47300 --app YOUR_APP_ID
 ```bash
 node scripts/smoke-evidence.mjs --url ws://127.0.0.1:47300 --app YOUR_APP_ID
 ```
+
+直接使用 CLI（默认保存到 `~/.facet/evidence`，可用 `--data-dir` 隔离）：
+
+```bash
+pnpm facet tools
+pnpm facet capture --sdk-url ws://127.0.0.1:47300 --app YOUR_APP_ID
+pnpm facet call facet_evidence_list
+pnpm facet call facet_query --input '{"id":"EVIDENCE_ID","selector":{"op":"all"},"limit":20}'
+pnpm facet mcp --sdk-url ws://127.0.0.1:47300
+```
+
+MCP 客户端使用 `node /ABSOLUTE/PATH/facet/dist/cli.js mcp` 作为 command/args；不传 `--sdk-url` 即离线模式。stdout 只输出协议或结构化结果；日志走 stderr。`--pretty` 用于 CLI 人工阅读。

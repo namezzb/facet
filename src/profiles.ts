@@ -1,6 +1,19 @@
 import { runtimeControl, type PluginDefinition } from './runtime/contracts.js';
 import { clock, message } from './plugins/example-contracts.js';
 import type { InspectorOptions } from './plugins/inspector.js';
+import { sdkPlugin } from './plugins/sdk-ws/index.js';
+import { observeIosPlugin } from './plugins/observe-ios/index.js';
+import { queryPlugin } from './plugins/query/index.js';
+import { evidencePlugin } from './plugins/evidence/index.js';
+import { toolCatalogPlugin } from './plugins/tools/catalog.js';
+import { offlineToolsPlugin, liveToolsPlugin } from './plugins/tools/domain.js';
+import { cliPlugin } from './plugins/cli/index.js';
+
+export function agentProfile(options: { directory: string; sdkUrl?: string; expectedApp?: string }): PluginDefinition[] {
+  const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin()];
+  if (options.sdkUrl) plugins.push(sdkPlugin({ url: options.sdkUrl }), observeIosPlugin(), liveToolsPlugin(options));
+  return plugins;
+}
 
 export function profile(name: string, options: InspectorOptions): PluginDefinition[] {
   if (name === 'empty') return [];
