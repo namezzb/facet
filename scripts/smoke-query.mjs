@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { parseArgs } from 'node:util';
 import { Runtime } from '../dist/runtime/host.js';
 import { sdkPlugin } from '../dist/plugins/sdk-ws/index.js';
-import { observeIosPlugin } from '../dist/plugins/observe-ios/index.js';
+import { observeSdkPlugin } from '../dist/plugins/observe-sdk/index.js';
 import { queryPlugin } from '../dist/plugins/query/index.js';
 import { observations } from '../dist/contracts/observation.js';
 import { query } from '../dist/contracts/query.js';
 
 const { values } = parseArgs({ options: { url: { type: 'string' }, app: { type: 'string' } } });
 if (!values.url || !values.app) throw new Error('Pass --url SDK_URL --app EXPECTED_APP_ID');
-const host = new Runtime('query-smoke', [sdkPlugin({ url: values.url }), observeIosPlugin(), queryPlugin()]);
+const host = new Runtime('query-smoke', [sdkPlugin({ url: values.url }), observeSdkPlugin(), queryPlugin()]);
 try {
   await host.start();
   const snapshot = await host.service(observations).capture();

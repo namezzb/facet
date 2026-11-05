@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Runtime } from '../dist/runtime/host.js';
 import { sdkPlugin } from '../dist/plugins/sdk-ws/index.js';
-import { observeIosPlugin } from '../dist/plugins/observe-ios/index.js';
+import { observeSdkPlugin } from '../dist/plugins/observe-sdk/index.js';
 import { queryPlugin } from '../dist/plugins/query/index.js';
 import { evidencePlugin } from '../dist/plugins/evidence/index.js';
 import { observations } from '../dist/contracts/observation.js';
@@ -17,7 +17,7 @@ const { values } = parseArgs({ options: { url: { type: 'string' }, app: { type: 
 if (!values.url || !values.app) throw new Error('Pass --url SDK_URL --app EXPECTED_APP_ID');
 await mkdir('.run', { recursive: true });
 const directory = await mkdtemp(resolve('.run/evidence-smoke-'));
-let host = new Runtime('evidence-live', [sdkPlugin({ url: values.url }), observeIosPlugin(), evidencePlugin({ directory: join(directory, 'store') })]);
+let host = new Runtime('evidence-live', [sdkPlugin({ url: values.url }), observeSdkPlugin(), evidencePlugin({ directory: join(directory, 'store') })]);
 try {
   await host.start();
   const snapshot = await host.service(observations).capture();

@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Runtime } from '../src/runtime/host.js';
 import { query, type Selector } from '../src/contracts/query.js';
-import { normalizeIos } from '../src/plugins/observe-ios/normalize.js';
+import { normalizeSdk } from '../src/plugins/observe-sdk/normalize.js';
 import { evaluate, indexObservation } from '../src/plugins/query/evaluator.js';
 import { queryPlugin } from '../src/plugins/query/index.js';
 
 function snapshot() {
   const frame = (y: number) => ({ x: 10, y, width: 80, height: 30 });
-  return normalizeIos({ displayItems: [{ cls: 'Window', oid: 1, frame: { x: 0, y: 0, width: 400, height: 800 }, subitems: [
+  return normalizeSdk({ displayItems: [{ cls: 'Window', oid: 1, frame: { x: 0, y: 0, width: 400, height: 800 }, subitems: [
     { cls: 'Button', oid: 2, accessibilityIdentifier: 'save', text: 'Save', click: true, enabled: true, frame: frame(300), subitems: [] },
     { cls: 'Panel', oid: 3, frame: frame(100), subitems: [
       { cls: 'Button', oid: 4, text: 'Save', accessibilityLabel: 'save', click: true, enabled: false, frame: frame(100), subitems: [] },

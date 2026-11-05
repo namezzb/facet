@@ -2,7 +2,7 @@ import { runtimeControl, type PluginDefinition } from './runtime/contracts.js';
 import { clock, message } from './plugins/example-contracts.js';
 import type { InspectorOptions } from './plugins/inspector.js';
 import { sdkPlugin } from './plugins/sdk-ws/index.js';
-import { observeIosPlugin } from './plugins/observe-ios/index.js';
+import { observeSdkPlugin } from './plugins/observe-sdk/index.js';
 import { queryPlugin } from './plugins/query/index.js';
 import { evidencePlugin } from './plugins/evidence/index.js';
 import { toolCatalogPlugin } from './plugins/tools/catalog.js';
@@ -24,7 +24,7 @@ import { resolve } from 'node:path';
 export function agentProfile(options: { directory: string; sdkUrl?: string; expectedApp?: string; control?: boolean; authorityDirectory?: string }): PluginDefinition[] {
   const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin(), inspectionPlugin(), inspectionToolsPlugin(), designTokensPlugin(), tokenToolsPlugin()];
   if (options.sdkUrl || options.control) plugins.push(authorityPlugin({ directory: options.authorityDirectory ?? resolve(homedir(), '.facet/control') }), authorityToolsPlugin());
-  if (options.sdkUrl) plugins.push(sdkPlugin({ url: options.sdkUrl, enableInput: true, enableCapabilities: true, ...(options.expectedApp ? { expectedApp: options.expectedApp } : {}) }), observeIosPlugin(), liveToolsPlugin(options), inputToolsPlugin(), actionsPlugin(resolve(options.directory, 'actions')), actionToolsPlugin(), sdkToolsPlugin());
+  if (options.sdkUrl) plugins.push(sdkPlugin({ url: options.sdkUrl, enableInput: true, enableCapabilities: true, ...(options.expectedApp ? { expectedApp: options.expectedApp } : {}) }), observeSdkPlugin(), liveToolsPlugin(options), inputToolsPlugin(), actionsPlugin(resolve(options.directory, 'actions')), actionToolsPlugin(), sdkToolsPlugin());
   return plugins;
 }
 

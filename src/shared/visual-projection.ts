@@ -9,7 +9,7 @@ export function categories(value: unknown): AssociatedDataCategory[] {
   if (!Array.isArray(value)) return [];
   return value.filter((v): v is AssociatedDataCategory => object(v) && typeof v.name === 'string' && (v.fields === undefined || object(v.fields)) && (v.ref === undefined || typeof v.ref === 'string'));
 }
-export function projectNode(node: ObservedNode): ViewNode {
+export function projectNode(node: ObservedNode, coordinateScale = 1): ViewNode {
   if (!node.frame) throw new FacetError('E_GEOMETRY_UNKNOWN', `No observed geometry for ${node.ref}`);
   const a = node.attributes;
   const result: ViewNode = {
@@ -30,7 +30,7 @@ export function projectNode(node: ObservedNode): ViewNode {
   for (const [source, dest] of [['textSize', 'fontSize'], ['lineHeight', 'lineHeight']] as const) if (typeof a[source] === 'number' && Number.isFinite(a[source])) result.textStyle[dest] = a[source];
   if (typeof a.textWeight === 'number' || typeof a.textWeight === 'string') result.textStyle.fontWeight = String(a.textWeight);
   if (typeof a.textColor === 'string') result.textStyle.textColor = a.textColor;
-  const paint = normalizePaintEvidence(a.paintEvidence, node.children.length);
+  const paint = normalizePaintEvidence(a.paintEvidence, node.children.length, coordinateScale);
   if (paint) result.paintEvidence = paint;
   result.debug = { source: node.source };
   for (const key of ['resourceId', 'qualifiedClassName', 'hostViewController', 'qualifiedHostViewController'] as const) if (typeof a[key] === 'string') result.debug[key] = a[key];
@@ -42,7 +42,7 @@ export function projectNode(node: ObservedNode): ViewNode {
 }
 export function projectTree(snapshot: Observation) {
   indexObservation(snapshot);
-  const nodes = new Map(snapshot.nodes.map(n => [n.ref, projectNode(n)]));
+  const nodes = new Map(snapshot.nodes.map(n => [n.ref, projectNode(n, snapshot.target.platform === 'android' ? snapshot.screen.scale : 1)]));
   for (const node of snapshot.nodes) nodes.get(node.ref)!.children = node.children.map(ref => nodes.get(ref)!);
   return { nodes, roots: snapshot.roots.map(ref => nodes.get(ref)!) };
 }

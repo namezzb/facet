@@ -18,7 +18,7 @@
 | K1 | 多作用域、调用身份/期限/取消、在途任务排空、跨进程边界 | 待实现 |
 | P01 | SDK 连接：连接生命周期、请求关联、超时取消、断线清理、真实 App 信息 | 平台部分通过：iOS |
 | P02 | 观测与查询：快照、身份、树/detail/selector/hit-test、几何/来源/未知值 | 平台部分通过；完整渲染语义待 P11 |
-| P02a | iOS 观测插件：full/minimal、不可变快照、来源/host/坐标、未知事实、内存上限 | 实例通过 |
+| P02a | SDK 观测插件：full/minimal、不可变快照、来源/host/坐标、未知事实、内存上限 | iOS 既有实例通过；Android/Harmony 已接线待验证 |
 | P02b | 查询插件：selector、strict、detail、几何候选、离线快照 | 实例通过；渲染状态条件待 P11 |
 | P03 | 证据存储：快照/文件引用、历史、导入导出、保留策略、离线读取 | 实例通过 |
 | P04 | CLI/MCP：一致工具契约、结构化输出、诊断、取消 | 实例通过：当前已迁能力 |
@@ -147,3 +147,10 @@
 - FacetConfiguration 选择 builtInPlugins，identity 固定保留；本地与反连 transport 均在特殊分支前检查插件状态，关闭的能力返回 E_PLUGIN_DISABLED。getBuiltinPlugins 可经 facet_sdk_read 查看真实方法归属。
 - 采集/媒体 patcher、WebView/虚拟树安装、调试与事件 hook 按选定插件启用；改变已安装 hook 的 profile 必须重启 App，拒绝假热卸载。
 - SwiftPM macOS 编译与 Xcode iOS Simulator 双架构编译通过。没有装机或运行实例测试；media 回调与原生资源进一步抽离仍待迁移，Android/Harmony 对应分发尚未拆分。
+
+### P02 / P07 · 三端观测与 Android 输入接线
+
+- observe-ios 迁为 observe-sdk，同一 displayItems 契约分别处理 UIKit pt、Android physical px→dp、ArkUI vp；native runtimeId/source/host 保留平台区别，原始属性不被坐标归一化覆盖。
+- 证据读写接受 pt/dp/vp，Android paint/render 事实按原生缩放规则解析。已有 smoke/测试入口跟随重命名，未执行测试。
+- 输入守卫扩展至 Android 原生 runtimeId，语义动作沿用同一契约；Harmony SDK 手势是显式 stub，继续拒绝，等待设备面 provider，未伪造输入可用。
+- `pnpm typecheck && pnpm build` 通过。Android/Harmony 真端采集与 Android 输入、复杂窗口/框架坐标统一留待实例验证。

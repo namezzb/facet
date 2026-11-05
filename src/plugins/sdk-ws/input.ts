@@ -35,10 +35,10 @@ export function controlledInput(socket: SdkSocket, authority: Authority, lifetim
         const state = socket.describe();
         if (request.sessionId !== state.sessionId || !state.connected) throw new FacetError('E_SESSION_CHANGED', 'Input belongs to an old SDK session');
         const identity = decodeSdkIdentity(await socket.read('getDeviceInfo', {}, remaining()));
-        if (identity.deviceType !== 'ios') throw new FacetError('E_PLATFORM', 'Input adapter currently verified for iOS only');
+        if (!['ios', 'android'].includes(identity.deviceType)) throw new FacetError('E_PLATFORM', 'Native SDK input supports iOS/Android; Harmony requires a device-plane plugin');
         if (identity.appBundleId !== state.identity.appBundleId || authorityTarget(identity) !== current.deviceId) throw new FacetError('E_INPUT_TARGET', 'Lease or SDK identity does not match this device');
         validate(request.command, identity.screenWidth, identity.screenHeight);
-        if (request.command.kind !== 'dismissKeyboard' && !/^@ios-\d+$/.test(request.expectedRuntimeId ?? '')) throw new FacetError('E_INPUT_GUARD', 'A native runtimeId is required; virtual-node guards need a framework adapter');
+        if (request.command.kind !== 'dismissKeyboard' && !new RegExp(`^@${identity.deviceType}-\\d+$`).test(request.expectedRuntimeId ?? '')) throw new FacetError('E_INPUT_GUARD', 'A native runtimeId is required; virtual-node guards need a framework adapter');
         if (request.command.kind === 'dismissKeyboard' && request.expectedRuntimeId !== undefined) throw new FacetError('E_INPUT_GUARD', 'dismissKeyboard has no single target');
         if (Date.now() >= current.expiresAt) throw new FacetError('E_FENCE_STALE', 'Lease expired before actual input dispatch');
         const raw = await socket.input({ command: request.command, ...(request.expectedRuntimeId ? { expectedRuntimeId: request.expectedRuntimeId } : {}), source: 'agent' }, remaining());

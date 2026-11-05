@@ -17,7 +17,7 @@ pnpm smoke               # 实际启动实例，验证依赖停用/恢复，再�
 
 本仓从 前序设计的运行骨架独立建立。保留通用能力，业务实现外置；不依赖原仓运行时或共享 Gateway。运行数据 `.run/` 不入库，当前 Node 插件为受信代码。
 
-已接入只读 SDK 连接插件（iOS 实例通过）：
+已接入 SDK 连接与三端观测适配（iOS 有既有实例证据；Android/Harmony 新接线待验证）：
 
 ```bash
 node scripts/smoke-sdk.mjs --url ws://127.0.0.1:47300 --app YOUR_APP_ID

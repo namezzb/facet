@@ -4,16 +4,16 @@ import { observations, type Observation } from '../../contracts/observation.js';
 import { decodeSdkIdentity, sdkConnection } from '../../contracts/sdk.js';
 import type { PluginDefinition } from '../../runtime/contracts.js';
 
-export function observeIosPlugin(options: { maxSnapshots?: number; maxNodes?: number; maxBytes?: number } = {}): PluginDefinition {
+export function observeSdkPlugin(options: { maxSnapshots?: number; maxNodes?: number; maxBytes?: number } = {}): PluginDefinition {
   const maxSnapshots = options.maxSnapshots ?? 20;
   const maxBytes = options.maxBytes ?? 32 * 1024 * 1024;
   if (!Number.isSafeInteger(maxSnapshots) || maxSnapshots <= 0) throw new FacetError('E_CONFIG', 'maxSnapshots must be positive');
   if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) throw new FacetError('E_CONFIG', 'maxBytes must be positive');
   return {
-    id: 'builtin.observe-ios', title: 'iOS 原生观测', description: '捕获不可变节点快照，保留来源、几何与未知事实。',
+    id: 'builtin.observe-sdk', title: 'SDK 原生观测', description: '捕获不可变节点快照，保留来源、几何与未知事实。',
     provides: [observations], requires: [sdkConnection],
     load: async () => {
-      const { normalizeIos } = await import('./normalize.js');
+      const { normalizeSdk } = await import('./normalize.js');
       return { activate(ctx) {
         const sdk = ctx.use(sdkConnection);
         const cache = new Map<string, { snapshot: Observation; bytes: number }>();
@@ -40,7 +40,7 @@ export function observeIosPlugin(options: { maxSnapshots?: number; maxNodes?: nu
             const raw = await sdk.read('getHierarchySnapshot', { captureMode: mode }, remaining());
             if (signal.aborted) throw new FacetError('E_CANCELLED', 'Observation cancelled');
             if (!sdk.describe().connected || sdk.describe().sessionId !== start.sessionId) throw new FacetError('E_SESSION_CHANGED', 'Connection changed during capture');
-            const result = normalizeIos(raw, { id: randomUUID(), sessionId: start.sessionId, identity: fresh, startedAt, completedAt: new Date().toISOString(), mode }, options.maxNodes);
+            const result = normalizeSdk(raw, { id: randomUUID(), sessionId: start.sessionId, identity: fresh, startedAt, completedAt: new Date().toISOString(), mode }, options.maxNodes);
             const size = Buffer.byteLength(JSON.stringify(result));
             if (size > maxBytes) throw new FacetError('E_CAPTURE_LIMIT', 'Snapshot exceeds memory byte budget');
             cache.set(result.id, { snapshot: result, bytes: size }); bytes += size;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { normalizeIos, type CaptureMetadata } from '../src/plugins/observe-ios/normalize.js';
-import { observeIosPlugin } from '../src/plugins/observe-ios/index.js';
+import { normalizeSdk, type CaptureMetadata } from '../src/plugins/observe-sdk/normalize.js';
+import { observeSdkPlugin } from '../src/plugins/observe-sdk/index.js';
 import { Runtime } from '../src/runtime/host.js';
 import { decodeSdkIdentity, sdkConnection } from '../src/contracts/sdk.js';
 import { observations } from '../src/contracts/observation.js';
@@ -19,7 +19,7 @@ describe('iOS observation', () => {
     expect(() => decodeSdkIdentity([])).toThrow('object');
   });
   it('preserves source/host association, screen coordinates, unknown states and all raw fields', () => {
-    const result = normalizeIos(wire, capture);
+    const result = normalizeSdk(wire, capture);
     expect(result.nodes[1]).toMatchObject({ runtimeId: '@ios-virtual-2', hostRuntimeId: '@ios-1', parent: 'snapshot/n0', frame: leaf.frame, state: { clickable: false, enabled: null, localHidden: null }, attributes: { associatedData: leaf.associatedData } });
     expect(result.nodes[0]?.children).toEqual(['snapshot/n1']);
     expect(result.metadata.sharedAssociatedData).toEqual(wire.sharedAssociatedData);
@@ -28,21 +28,21 @@ describe('iOS observation', () => {
     expect(leaf.associatedData).toEqual({ custom: { value: 1 } });
   });
   it('does not infer readiness or geometry when absent', () => {
-    const result = normalizeIos({ displayItems: [{ cls: 'Unknown', subitems: [] }] }, capture);
+    const result = normalizeSdk({ displayItems: [{ cls: 'Unknown', subitems: [] }] }, capture);
     expect(result.readiness).toBe('unknown');
     expect(result.nodes[0]).toMatchObject({ frame: null, runtimeId: null });
   });
   it('rejects wrong platform/schema, unsupported geometry and capture limits', () => {
-    expect(() => normalizeIos(wire, { ...capture, identity: { ...info, deviceType: 'android' } })).toThrow('iOS');
-    expect(() => normalizeIos({ tree: {} }, capture)).toThrow('displayItems');
-    expect(() => normalizeIos(wire, capture, 1)).toThrow('budget');
-    expect(() => normalizeIos({ displayItems: [{ cls: 'View', subitems: [], frameIsRelative: true }] }, capture)).toThrow('Relative');
+    expect(() => normalizeSdk(wire, { ...capture, identity: { ...info, deviceType: 'unsupported' } })).toThrow('Unsupported');
+    expect(() => normalizeSdk({ tree: {} }, capture)).toThrow('displayItems');
+    expect(() => normalizeSdk(wire, capture, 1)).toThrow('budget');
+    expect(() => normalizeSdk({ displayItems: [{ cls: 'View', subitems: [], frameIsRelative: true }] }, capture)).toThrow('Relative');
   });
   it('bounds memory, keeps snapshots immutable and clears them when the provider unloads', async () => {
     const runtime = new Runtime('observe', [
       { id: 'sdk-fixture', title: '', description: '', requires: [], provides: [sdkConnection], load: async () => ({ activate(ctx) {
         ctx.provide(sdkConnection, { describe: () => ({ sessionId: 'fixture-session', identity: info, connected: true, pending: 0 }), read: async method => method === 'getDeviceInfo' ? { ...info, screenWidth: 800, screenHeight: 400 } : wire });
-      } }) }, observeIosPlugin({ maxSnapshots: 1 }),
+      } }) }, observeSdkPlugin({ maxSnapshots: 1 }),
     ]);
     hosts.push(runtime); await runtime.start();
     const service = runtime.service(observations)!;
@@ -64,7 +64,7 @@ describe('iOS observation', () => {
     const runtime = new Runtime('budget', [
       { id: 'sdk-fixture', title: '', description: '', requires: [], provides: [sdkConnection], load: async () => ({ activate(ctx) {
         ctx.provide(sdkConnection, { describe: () => ({ sessionId: 'fixture-session', identity: info, connected: true, pending: 0 }), read: async method => method === 'getDeviceInfo' ? info : wire });
-      } }) }, observeIosPlugin({ maxBytes: 100 }),
+      } }) }, observeSdkPlugin({ maxBytes: 100 }),
     ]);
     hosts.push(runtime); await runtime.start();
     const service = runtime.service(observations)!;

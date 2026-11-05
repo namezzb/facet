@@ -81,7 +81,7 @@ export function createActions(deps: { observe: Observations; query: Query; input
         const targetId = node.runtimeId;
         const check = () => {
           if (snapshot.sessionId !== request.sessionId) throw new FacetError('E_SESSION_CHANGED', 'Action belongs to another SDK session');
-          if (!targetId || node.runtimeId !== targetId || !/^@ios-\d+$/.test(targetId)) throw new FacetError('E_TARGET_CHANGED', 'Native target identity changed or is unsupported');
+          if (!targetId || node.runtimeId !== targetId || !/^@(ios|android)-\d+$/.test(targetId)) throw new FacetError('E_TARGET_CHANGED', 'Native target identity changed or is unsupported');
         };
         const refresh = async () => { snapshot = await capture(clock.remaining()); node = resolve(snapshot, request.selector); check(); result.afterSnapshotId = snapshot.id; };
         check();

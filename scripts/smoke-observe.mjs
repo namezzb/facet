@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { parseArgs } from 'node:util';
 import { Runtime } from '../dist/runtime/host.js';
 import { sdkPlugin } from '../dist/plugins/sdk-ws/index.js';
-import { observeIosPlugin } from '../dist/plugins/observe-ios/index.js';
+import { observeSdkPlugin } from '../dist/plugins/observe-sdk/index.js';
 import { observations } from '../dist/contracts/observation.js';
 
 const { values } = parseArgs({ options: { url: { type: 'string' }, app: { type: 'string' } } });
 if (!values.url || !values.app) throw new Error('Pass --url SDK_URL --app EXPECTED_APP_ID');
-const runtime = new Runtime('observe-smoke', [sdkPlugin({ url: values.url }), observeIosPlugin()]);
+const runtime = new Runtime('observe-smoke', [sdkPlugin({ url: values.url }), observeSdkPlugin()]);
 try {
   await runtime.start();
   const service = runtime.service(observations);
@@ -24,7 +24,7 @@ try {
   full.nodes.length = 0;
   assert.equal(service.get(full.id).nodes.length, count);
   await runtime.setEnabled('builtin.sdk-ws', false);
-  assert.equal(runtime.snapshot().plugins.find(p => p.id === 'builtin.observe-ios').state, 'blocked');
+  assert.equal(runtime.snapshot().plugins.find(p => p.id === 'builtin.observe-sdk').state, 'blocked');
   await runtime.setEnabled('builtin.sdk-ws', true);
   const resumed = await runtime.service(observations).capture();
   assert.notEqual(resumed.sessionId, full.sessionId);

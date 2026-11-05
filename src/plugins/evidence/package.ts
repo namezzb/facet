@@ -24,7 +24,7 @@ export function validateSnapshot(snapshot: Observation): void {
     || typeof snapshot.sessionId !== 'string' || !Number.isFinite(Date.parse(snapshot.startedAt)) || !Number.isFinite(Date.parse(snapshot.completedAt))
     || !['full', 'minimal'].includes(snapshot.mode) || !['ready', 'warming', 'empty', 'unknown'].includes(snapshot.readiness)
     || !snapshot.screen || ![snapshot.screen.width, snapshot.screen.height, snapshot.screen.scale].every(n => Number.isFinite(n) && n > 0)
-    || snapshot.screen.unit !== 'pt' || !snapshot.metadata || typeof snapshot.metadata !== 'object') fail('Invalid observation envelope');
+    || !['pt', 'dp', 'vp'].includes(snapshot.screen.unit) || !snapshot.metadata || typeof snapshot.metadata !== 'object') fail('Invalid observation envelope');
   for (const node of snapshot.nodes) {
     if (![node.type, node.source, node.stablePath].every(v => typeof v === 'string')
       || ![node.runtimeId, node.hostRuntimeId, node.testId, node.text, node.label].every(v => v === null || typeof v === 'string')

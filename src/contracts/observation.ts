@@ -29,7 +29,7 @@ export interface Observation {
   completedAt: string;
   mode: 'full' | 'minimal';
   readiness: 'ready' | 'warming' | 'empty' | 'unknown';
-  screen: { width: number; height: number; scale: number; unit: 'pt' };
+  screen: { width: number; height: number; scale: number; unit: 'pt' | 'dp' | 'vp' };
   identity: SdkIdentity;
   roots: string[];
   nodes: ObservedNode[];

@@ -40,7 +40,7 @@ export function inspectionPlugin(): PluginDefinition {
       },
       visual(snapshot, ref) {
         const node = get(snapshot, ref);
-        return { ref, paint: normalizePaintEvidence(node.attributes.paintEvidence, node.children.length) ?? null, render: normalizeRenderEvidence(node.attributes.renderEvidence) ?? null, touchDispatch: node.attributes.touchDispatch ?? null, geometry: node.frame, state: node.state, attributes: structuredClone(node.attributes) };
+        return { ref, paint: normalizePaintEvidence(node.attributes.paintEvidence, node.children.length, snapshot.target.platform === 'android' ? snapshot.screen.scale : 1) ?? null, render: normalizeRenderEvidence(node.attributes.renderEvidence, snapshot.target.platform === 'android' ? snapshot.screen.scale : 1) ?? null, touchDispatch: node.attributes.touchDispatch ?? null, geometry: node.frame, state: node.state, attributes: structuredClone(node.attributes) };
       },
       diff(before, after) {
         indexObservation(before); indexObservation(after);
