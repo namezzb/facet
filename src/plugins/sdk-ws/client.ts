@@ -10,6 +10,7 @@ export interface SdkOptions {
   enableInput?: boolean;
   enableCapabilities?: boolean;
   enableMedia?: boolean;
+  enableDebug?: boolean;
   connectTimeoutMs?: number;
   requestTimeoutMs?: number;
   maxPending?: number;
@@ -153,6 +154,11 @@ export class SdkSocket {
 
   media(method: 'startLiveView' | 'stopLiveView' | 'requestKeyframe', params: Record<string, unknown>, options: ReadOptions): Promise<unknown> {
     if (!this.options.enableMedia) throw new FacetError('E_SDK_READ_ONLY', 'Media control is not enabled');
+    return this.request(method, params, options, true);
+  }
+
+  debug(method: 'setDebugLease' | 'releaseDebugLease' | 'handleDebugWatcher' | 'setDesignMode', params: Record<string, unknown>, options: ReadOptions): Promise<unknown> {
+    if (!this.options.enableDebug) throw new FacetError('E_SDK_READ_ONLY', 'Debug control is not enabled');
     return this.request(method, params, options, true);
   }
 

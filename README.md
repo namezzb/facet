@@ -69,6 +69,7 @@ pnpm facet --control tools
 - 四端原生源码与业务扩展边界：[sdk/README.md](sdk/README.md)。
 - 按需设备发现：`--platform-tools` 加载 Android / Harmony / iOS Simulator / iOS 真机的清单与 doctor 插件；默认无轮询。
 - 系统日志与诊断：三端按 App 采集日志；iOS 真机进程/崩溃报告通过独立插件提供。
+- 临时调试：`facet_debug_status` / `facet_debug_control`，双端 App watcher/设计模式与 iOS popup shield。
 - 文件：按平台提供 `files_scopes` / `files_list`，加 `--control` 后提供 `files_transfer`。
 
 `facet_action` 的 sessionId 可省略，绑定本次 CLI/MCP 连接；requestId 必填，重复请求不重新执行。动作需先创建 task，并对 `facet_target` 返回的 authorityTarget 取得 lease。`acknowledged` 是 SDK 回执；只有 fill/clear 读回一致才返回 `verified`。
@@ -130,3 +131,20 @@ pnpm facet --platform-tools call facet_android_files_list --input '{"location":{
 `facet_<平台>_files_transfer` 接收 task/lease/location/operation。操作为 `{"kind":"pull"}`、`{"kind":"remove"}`，或 `{"kind":"push","source":{"path":"/absolute/local/file"},"sha256":"可选摘要"}`；source 也可用 `{"base64":"..."}`。单文件最多 32 MiB，pull 返回 base64 与 SHA-256；push 固定本地源后再传，摘要校验针对本地源，远端命令回执不等于 App 已加载文件。
 
 Android 支持 app-data/app-private/external（私有目录要求 debuggable）；Harmony 仅 external；iOS 真机支持 App 容器 push/pull，list/remove 明确不支持。删除可递归作用于子目录，拒绝 scope 根和 `..`。scope 是逻辑路径与平台权限约束，尚未提供抵御恶意 symlink 的隔离。传输受平台 serial 租约保护，取消后尝试清理自有暂存；不会自动重试设备写入。原生传输阶段的磁盘硬配额、远程 upload 引用和 Simulator 文件能力仍待接入。
+
+
+SDK 调试控制通过同一 CLI/MCP 接入，先读取实际支持范围：
+
+```bash
+pnpm facet --sdk-url ws://127.0.0.1:47300 call facet_debug_status
+```
+
+`facet_debug_control` 接收 task/lease，以及以下 operation 之一：
+
+- `{"kind":"configure","feature":"watcher","config":{"enabled":true,"rules":[],"gateOnCommand":true},"ttlMs":30000}`：规则使用原生 watcher 的 `name/watch/action.tap` selector 格式；空规则不会处理弹窗。
+- `{"kind":"configure","feature":"popupShield","config":{"enabled":true},"ttlMs":30000}`：仅 iOS，临时阻止权限请求和剪贴板读取。
+- `{"kind":"release","feature":"watcher"}`：释放本 task/fence 的临时覆盖；popupShield 同理。
+- `{"kind":"handleWatcher"}`：持有 watcher 租约时主动处理一次 App 内弹窗。
+- `{"kind":"designMode","enabled":true,"ttlMs":30000}`：复用端侧设计模式租约；保持 MCP/检查器连接才能持续生效。
+
+临时配置只在 App 内存中存在，TTL 最多 60 秒并按剩余主机租约收紧；到期恢复当前基线配置。CLI 退出不会立即撤销 watcher/popup 覆盖，task close 也不是远程立即撤销；提前结束请在租约仍有效时 release。watcher 会点击 App 元素，并可在后续查询前自动处理弹窗，已执行的点击不可撤销。当前没有原生跨主机 fence；系统弹窗 watcher、安全窗口和 console 控制仍待接入，平台能力由 status 实际目录决定。

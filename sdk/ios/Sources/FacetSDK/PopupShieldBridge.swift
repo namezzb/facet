@@ -1,6 +1,9 @@
 import Foundation
 
 #if canImport(UIKit)
+@_silgen_name("FacetPopupShieldSetOverrideCallback")
+func FacetPopupShieldSetOverrideCallback(_ callback: (@convention(c) () -> Int32)?)
+
 @_silgen_name("FacetPopupShieldApplyPersistedConfig")
 func FacetPopupShieldApplyPersistedConfig()
 

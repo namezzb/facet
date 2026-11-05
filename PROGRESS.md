@@ -34,7 +34,7 @@
 | P14 | 录制回放：操作时间线/快照、视频/抽帧/标注、导入导出、replay | 被动交互录制、离线时间线/候选导出、受控顺序回放已接线；视频合包/抽帧/标注待迁，设备验证后置 |
 | P15 | 日志文件：三端日志、过滤/轮转/离线 marker、文件传输与 scope | SDK 事件/三端限时日志/文件 scope 与受控传输已接线；持久轮转/marker/远程 upload 待迁，统一验证后置 |
 | P16 | 平台诊断：崩溃、进程、定位、受控 exec、底层工具就绪 | iOS 真机进程/崩溃列表与受控报告读取已接线；定位/exec/其余平台待迁，统一验证后置 |
-| P17 | 调试控制：watcher、系统弹窗、popup shield、设计模式与保护状态租约 | 待实现 |
+| P17 | 调试控制：watcher、系统弹窗、popup shield、设计模式与保护状态租约 | 双端 App watcher/设计模式、iOS popup shield 临时租约已接线；系统弹窗/安全窗口/console 控制待迁，统一验证后置 |
 | P18 | 走查：标注/评论/状态、证据导出、复验关联 | 待实现 |
 | P19 | 设计 Token：catalog、匹配/归属、写死值证据、多模式版本、覆盖率 | 算法与工具已迁；catalog 插件装配/界面待接 |
 | P20 | 组织界面：多标签/快照、世界画布/泳道、设备墙、移动端布局 | 待实现 |
@@ -211,3 +211,13 @@
 - transfer 要求准确 task/lease/平台目标；预留五秒收尾时间，写入失败不重试。Android 暂存改 UUID，首次写入失败/取消也进入清理；清理只接受本次生成的暂存路径，有独立短期限，清理失败进入 warnings。删除/推送拒绝 scope 根，路径 traversal/命令字符明确拒绝。
 - pnpm typecheck + build、diff 检查通过。一轮隔离 ADB fixture 验证私有 push/pull/list、本地源哈希、根/越界拒绝、写入暂存后取消、子进程退出及两侧暂存清理；含平台与 control 的目录现有 63 个工具。本批未操作真实设备，其他平台命令与全量回归留待统一验证。
 - P17 前置核对：设计模式已有原生 holder/TTL；watcher/popup/console 等尚无统一原生到期撤销，Harmony 部分状态仍是占位。后续迁调试控制必须同时处理这些状态边界，不能把主机请求锁说成设备状态租约。
+
+
+### P17 · 临时调试控制（待统一设备验证）
+
+- 新增 `facet_debug_status` / `facet_debug_control`：复用双端 App watcher 与设计模式，iOS popup shield 接入实际权限/剪贴板 hook。主机仍经 task/lease、当前连接、SDK 身份与实际方法目录校验；Android popup shield 只有配置存储，Harmony 仍有占位，本入口明确不支持。
+- Android/iOS 原生 debug 插件新增临时 watcher 覆盖，iOS 另支持 popupShield；每项独占 holder、最多 60 秒、不写持久配置。读取配置/执行点击/权限拦截时检查到期，App 暂停时不依赖主机定时器；原有基线配置保留，到期或显式释放时重新生效。iOS 原有持久化 setter 同时更新运行 hook，避免存储值与实际拦截状态分离。
+- CLI 短连接可留下有界临时覆盖；相同 task/fence 可另起连接释放，不自动续租。设计模式复用原生多 holder 租约，仍要求至少一个活控制连接。holder 派生自任务凭据与 fence，不回传原始凭据；这不是原生认证或跨主机 fence。task close 不会立即远程撤销；RPC 可能迟到，原生 TTL 不承诺与主机 wall-clock 到期原子一致。
+- watcher 开启后，既有采集/查询闸门可能自动点击 App 元素；显式处理要求当前持有 watcher 租约，过去的点击不随释放撤销。系统权限弹窗的设备面 watcher、window-secure/console 临时控制、触点控制尚未接入本入口。
+- 最小验证：`pnpm typecheck && pnpm build`、`pnpm exec vitest run test/debug.test.ts`（1 项：使用权/平台能力/工具 schema/holder 隐私/断线 unknown 不重试）通过；Android `:facet-sdk:assembleDebug`、iOS Simulator arm64/x86_64 build 通过。
+- Swift 原生到期/互斥/基线保留用例 1 项通过：在临时 SwiftPM 包中链接同一 Sources，只加入 DebugLeasesTests。原目录 `swift test --filter DebugLeasesTests` 会编译全部测试，因既有 VirtualViewTreeCollectorTests 在 macOS 引用了 UIKit-only 类型而失败；未将它计为通过，完整原生测试适配留到统一回归。无装机、无新设备动作、无全量回归；hook 的真实系统权限效果仍待统一设备验收。

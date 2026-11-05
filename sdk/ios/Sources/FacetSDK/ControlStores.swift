@@ -22,14 +22,23 @@ enum PopupShieldStore {
     static let enabledKey = "com.facet.sdk.popupShield.enabled"
 
     static func get() -> PopupShieldConfig {
-        PopupShieldConfig(enabled: bool(forKey: enabledKey))
+        let override = DebugLeases.popupOverride()
+        return PopupShieldConfig(enabled: override >= 0 ? override == 1 : bool(forKey: enabledKey))
     }
 
     static func set(_ partial: [String: Any]) -> PopupShieldConfig {
         if let enabled = partial["enabled"] as? Bool {
             UserDefaults.standard.set(enabled, forKey: enabledKey)
         }
+        applyRuntimeConfig()
         return get()
+    }
+
+    static func applyRuntimeConfig() {
+        #if canImport(UIKit)
+        FacetPopupShieldSetOverrideCallback { DebugLeases.popupOverride() }
+        FacetPopupShieldApplyPersistedConfig()
+        #endif
     }
 
     /// 未显式设置时的缺省值。

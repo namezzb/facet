@@ -43,3 +43,10 @@ await Facet.start(context, configuration);
 两端同样固定保留 identity，支持 `getBuiltinPlugins`、`E_PLUGIN_DISABLED` 和 App 重启后重配。本地与反连共用选择；WebView/事件 hook 按需启用。Android 请求表拆为八个插件，原生后端函数仍在 transport 内待继续抽离；Harmony 领域处理器已移到五个插件，异步媒体/输入仍由 transport 持有并统一校验。
 
 Android 使用公开 `Java-WebSocket:1.6.0`，反连及 TLS 行为留待统一验证。Harmony HAR 当前依赖仓内 interface，编译通过不代表可独立发布。Harmony 原有输入 stub 与部分截图/调试占位没有算作完成能力。
+
+
+## 临时调试状态
+
+Android/iOS debug 插件提供 `getDebugLeases` / `setDebugLease` / `releaseDebugLease` / `handleDebugWatcher`。临时 watcher 配置按 holder 独占，最大 60 秒；iOS 另支持 popupShield，Android/Harmony 未实现的实际拦截不对外声明支持。覆盖不写入基线/偏好设置，在使用点检查有效期限，停止续租后自动回退；原生回调 hook 仍按 App 生命周期安装，不承诺卸载 swizzle。
+
+本入口与原始配置 setter 分层：原始 setter 更新基线，不能覆盖仍有效的临时值；到期后使用最新基线。显式 handle 要求匹配 holder，选择器与 strict 规则复用原实现。holder 是受信开发连接上的竞争标识，不替代原生认证/跨主机 fence；SDK 进程重启后临时状态消失。设计模式使用既有原生 TTL + 活连接规则。

@@ -10,6 +10,27 @@ import UIKit
 extension RequestHandler {
     static func debugPlugin() -> NativeRequestPlugin {
         NativeRequestPlugin(id: .debug, handlers: [
+            "getDebugLeases": { request, _, _ in
+                try encodeDict(tag: request.tag, dict: DebugLeases.status())
+            },
+            "setDebugLease": { request, rawData, _ in
+                do { return try encodeDict(tag: request.tag, dict: DebugLeases.set(requestParams(from: rawData))) }
+                catch let error as WatcherSelectorError { return try encodeError(tag: request.tag, code: error.code, message: error.message) }
+            },
+            "releaseDebugLease": { request, rawData, _ in
+                do { return try encodeDict(tag: request.tag, dict: DebugLeases.release(requestParams(from: rawData))) }
+                catch let error as WatcherSelectorError { return try encodeError(tag: request.tag, code: error.code, message: error.message) }
+            },
+            "handleDebugWatcher": { request, rawData, _ in
+                let holder = requestParams(from: rawData)["holder"] as? String ?? ""
+                return try runOnMain { Result<Data, Error> {
+                    guard DebugLeases.owned("watcher", holder: holder) else {
+                        return try encodeError(tag: request.tag, code: "E_DEBUG_LEASE", message: "Own an active watcher lease first")
+                    }
+                    let handled = AppAlertWatcher.shared.handleIfNeeded(trigger: "facet.debug", requiredHolder: holder)
+                    return try encodeDict(tag: request.tag, dict: ["handled": handled.map(\.asDictionary)])
+                } }.get()
+            },
             "rawCommand": { request, rawData, sdkVersion in
                 let result = handleRawCommand(params: requestParams(from: rawData))
                 EventStore.shared.record("facet.rawCommand", params: [

@@ -152,7 +152,7 @@ object AppAlertWatcher {
     }
 
     val config: AppAlertWatcherConfig
-        get() = synchronized(lock) { storedConfig }
+        get() = DebugLeases.watcherOverride() ?: synchronized(lock) { storedConfig }
 
     val lastHandled: List<AppAlertHandledRecord>
         get() = synchronized(lock) { handledLog.toList() }
@@ -176,7 +176,7 @@ object AppAlertWatcher {
      * 处置一次并返回记录。必须在主线程调用（View 遍历与点击的前提）。
      * 没有递归——若确有连环弹层，下一条命令的闸门会接着处置。
      */
-    fun handleIfNeeded(trigger: String? = null, rootProvider: () -> View?): List<AppAlertHandledRecord> {
+    fun handleIfNeeded(trigger: String? = null, requiredHolder: String? = null, rootProvider: () -> View?): List<AppAlertHandledRecord> {
         val current = config
         if (!current.enabled || current.rules.isEmpty()) return emptyList()
 
@@ -193,6 +193,8 @@ object AppAlertWatcher {
                 // strict：多命中拒绝动手。自绘弹层误点代价远大于系统弹窗。
                 if (targets.size > 1) continue
                 val view = views[targets[0].id] ?: continue
+                if (requiredHolder != null && !DebugLeases.owned(requiredHolder)) return emptyList()
+                if (config !== current) return emptyList()
                 if (!view.isEnabled || !view.performClick()) continue
 
                 val record = AppAlertHandledRecord(

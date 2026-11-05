@@ -141,6 +141,7 @@ public final class AppAlertWatcher {
     private init() {}
 
     public var config: AppAlertWatcherConfig {
+        if let override = DebugLeases.watcherOverride() { return override }
         lock.lock(); defer { lock.unlock() }
         return storedConfig
     }
@@ -171,23 +172,23 @@ public final class AppAlertWatcher {
     /// 用同步派发而不是 async：闸门的语义是「这条命令执行前弹层已经没了」，异步派发会让
     /// 命令抢在处置之前跑掉，闸门就白设了。
     @discardableResult
-    public func handleIfNeeded(trigger: String? = nil) -> [AppAlertHandledRecord] {
+    public func handleIfNeeded(trigger: String? = nil, requiredHolder: String? = nil) -> [AppAlertHandledRecord] {
         let current = config
         guard current.enabled, !current.rules.isEmpty else { return [] }
 
         #if canImport(UIKit)
         if !Thread.isMainThread {
-            return DispatchQueue.main.sync { self.handleOnMainThread(current, trigger: trigger) }
+            return DispatchQueue.main.sync { self.handleOnMainThread(self.config, trigger: trigger, requiredHolder: requiredHolder) }
         }
-        return handleOnMainThread(current, trigger: trigger)
+        return handleOnMainThread(current, trigger: trigger, requiredHolder: requiredHolder)
         #else
         return []
         #endif
     }
 
     #if canImport(UIKit)
-    private func handleOnMainThread(_ current: AppAlertWatcherConfig, trigger: String?) -> [AppAlertHandledRecord] {
-        guard let scope = Self.overlayScope() else { return [] }
+    private func handleOnMainThread(_ current: AppAlertWatcherConfig, trigger: String?, requiredHolder: String?) -> [AppAlertHandledRecord] {
+        guard current.enabled, let scope = Self.overlayScope() else { return [] }
         for rule in current.evaluationOrder {
             do {
                 let watched = try WatcherSelector.evaluate(rule.watch, in: scope.node)
@@ -197,6 +198,8 @@ public final class AppAlertWatcher {
                 // strict：多命中拒绝动手。自绘弹层误点的代价远大于系统弹窗（可能点到「确认支付」）。
                 guard targets.count == 1 else { continue }
                 guard let view = scope.views[targets[0].id] else { continue }
+                if let holder = requiredHolder, !DebugLeases.owned("watcher", holder: holder) { return [] }
+                guard NSDictionary(dictionary: config.raw).isEqual(to: current.raw) else { return [] }
                 guard Self.activate(view) else { continue }
 
                 let record = AppAlertHandledRecord(

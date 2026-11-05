@@ -28,7 +28,15 @@ _Bool FacetPopupShieldStoredFlag(NSString *key) {
 static NSString *const kFacetPopupShieldEnabledKey = @"com.facet.sdk.popupShield.enabled";
 
 /// 一个开关同时管权限请求与剪贴板读取（合并前是两个正交 flag）。
-static BOOL gFacetShieldActive = NO;
+static int (*gFacetOverrideCallback)(void) = NULL;
+static BOOL FacetShieldIsActive(void) {
+    int (*callback)(void) = __atomic_load_n(&gFacetOverrideCallback, __ATOMIC_ACQUIRE);
+    int override = callback ? callback() : -1;
+    return override >= 0 ? override == 1 : FacetPopupShieldStoredFlag(kFacetPopupShieldEnabledKey);
+}
+void FacetPopupShieldSetOverrideCallback(int (*callback)(void)) {
+    __atomic_store_n(&gFacetOverrideCallback, callback, __ATOMIC_RELEASE);
+}
 // 计数器**不合并**：它们是诊断口径，「剪贴板被吞了几次」与「权限被拒了几次」回答的是
 // 不同的问题，RequestHandler / WebSocketServer 的 before/after 探针分别用着。
 static int gFacetPasteboardBlockedCount = 0;
@@ -54,17 +62,13 @@ static void FacetSignalPermission(const char *kind) {
     if (cb) cb(kind);
 }
 
-static BOOL FacetStoredFlag(NSString *key) {
-    return FacetPopupShieldStoredFlag(key);
-}
-
 static IMP FacetPasteboardOrig(SEL sel) {
     NSValue *value = gFacetPasteboardOriginals[NSStringFromSelector(sel)];
     return value ? (IMP)value.pointerValue : NULL;
 }
 
 static id FacetPbIdGetter(id self, SEL _cmd) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPasteboardBlockedCount, 1);
         FacetNotifyIntercept("pasteboard");
         return nil;
@@ -74,7 +78,7 @@ static id FacetPbIdGetter(id self, SEL _cmd) {
 }
 
 static NSInteger FacetPbIntegerGetter(id self, SEL _cmd) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPasteboardBlockedCount, 1);
         FacetNotifyIntercept("pasteboard");
         return 0;
@@ -84,7 +88,7 @@ static NSInteger FacetPbIntegerGetter(id self, SEL _cmd) {
 }
 
 static BOOL FacetPbBoolGetter(id self, SEL _cmd) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPasteboardBlockedCount, 1);
         FacetNotifyIntercept("pasteboard");
         return NO;
@@ -94,7 +98,7 @@ static BOOL FacetPbBoolGetter(id self, SEL _cmd) {
 }
 
 static id FacetPbIdGetterArg(id self, SEL _cmd, id arg) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPasteboardBlockedCount, 1);
         FacetNotifyIntercept("pasteboard");
         return nil;
@@ -104,7 +108,7 @@ static id FacetPbIdGetterArg(id self, SEL _cmd, id arg) {
 }
 
 static void FacetPbDetect2(id self, SEL _cmd, id patterns, void (^completion)(NSSet *_Nullable, NSError *_Nullable)) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPasteboardBlockedCount, 1);
         FacetNotifyIntercept("pasteboard");
         if (completion) completion([NSSet set], nil);
@@ -115,7 +119,7 @@ static void FacetPbDetect2(id self, SEL _cmd, id patterns, void (^completion)(NS
 }
 
 static void FacetPbDetect3(id self, SEL _cmd, id patterns, id itemSet, void (^completion)(NSArray *_Nullable, NSError *_Nullable)) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPasteboardBlockedCount, 1);
         FacetNotifyIntercept("pasteboard");
         if (completion) completion(@[], nil);
@@ -126,7 +130,7 @@ static void FacetPbDetect3(id self, SEL _cmd, id patterns, id itemSet, void (^co
 }
 
 static void FacetPbDetectValues2(id self, SEL _cmd, id patterns, void (^completion)(NSDictionary *_Nullable, NSError *_Nullable)) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPasteboardBlockedCount, 1);
         FacetNotifyIntercept("pasteboard");
         if (completion) completion(@{}, nil);
@@ -179,7 +183,7 @@ static void (*gFacetOrigCLWhenInUse)(id, SEL) = NULL;
 static void (*gFacetOrigCLAlways)(id, SEL) = NULL;
 
 static void FacetPmAtt(id self, SEL _cmd, void (^completion)(NSUInteger)) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPermissionDeniedCount, 1);
         FacetNotifyIntercept("permission");
         if (completion) completion(3);
@@ -190,7 +194,7 @@ static void FacetPmAtt(id self, SEL _cmd, void (^completion)(NSUInteger)) {
 }
 
 static void FacetPmUN(id self, SEL _cmd, NSUInteger options, void (^completion)(BOOL, NSError *)) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPermissionDeniedCount, 1);
         FacetNotifyIntercept("permission");
         if (completion) completion(NO, nil);
@@ -201,7 +205,7 @@ static void FacetPmUN(id self, SEL _cmd, NSUInteger options, void (^completion)(
 }
 
 static void FacetPmAVCapture(id self, SEL _cmd, id mediaType, void (^completion)(BOOL)) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPermissionDeniedCount, 1);
         FacetNotifyIntercept("permission");
         if (completion) completion(NO);
@@ -212,7 +216,7 @@ static void FacetPmAVCapture(id self, SEL _cmd, id mediaType, void (^completion)
 }
 
 static void FacetPmAudioRecord(id self, SEL _cmd, void (^completion)(BOOL)) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPermissionDeniedCount, 1);
         FacetNotifyIntercept("permission");
         if (completion) completion(NO);
@@ -223,7 +227,7 @@ static void FacetPmAudioRecord(id self, SEL _cmd, void (^completion)(BOOL)) {
 }
 
 static void FacetPmPhotos(id self, SEL _cmd, void (^completion)(NSInteger)) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPermissionDeniedCount, 1);
         FacetNotifyIntercept("permission");
         if (completion) completion(2);
@@ -234,7 +238,7 @@ static void FacetPmPhotos(id self, SEL _cmd, void (^completion)(NSInteger)) {
 }
 
 static void FacetPmPhotosLevel(id self, SEL _cmd, NSInteger level, void (^completion)(NSInteger)) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPermissionDeniedCount, 1);
         FacetNotifyIntercept("permission");
         if (completion) completion(2);
@@ -245,7 +249,7 @@ static void FacetPmPhotosLevel(id self, SEL _cmd, NSInteger level, void (^comple
 }
 
 static void FacetPmContacts(id self, SEL _cmd, NSInteger entityType, void (^completion)(BOOL, NSError *)) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPermissionDeniedCount, 1);
         FacetNotifyIntercept("permission");
         if (completion) completion(NO, nil);
@@ -256,7 +260,7 @@ static void FacetPmContacts(id self, SEL _cmd, NSInteger entityType, void (^comp
 }
 
 static void FacetPmEKEntity(id self, SEL _cmd, NSInteger entityType, void (^completion)(BOOL, NSError *)) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPermissionDeniedCount, 1);
         FacetNotifyIntercept("permission");
         if (completion) completion(NO, nil);
@@ -267,7 +271,7 @@ static void FacetPmEKEntity(id self, SEL _cmd, NSInteger entityType, void (^comp
 }
 
 static void FacetPmEKFull(id self, SEL _cmd, void (^completion)(BOOL, NSError *)) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPermissionDeniedCount, 1);
         FacetNotifyIntercept("permission");
         if (completion) completion(NO, nil);
@@ -278,7 +282,7 @@ static void FacetPmEKFull(id self, SEL _cmd, void (^completion)(BOOL, NSError *)
 }
 
 static void FacetPmCLWhenInUse(id self, SEL _cmd) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPermissionDeniedCount, 1);
         FacetNotifyIntercept("permission");
         return;
@@ -288,7 +292,7 @@ static void FacetPmCLWhenInUse(id self, SEL _cmd) {
 }
 
 static void FacetPmCLAlways(id self, SEL _cmd) {
-    if (gFacetShieldActive) {
+    if (FacetShieldIsActive()) {
         __sync_add_and_fetch(&gFacetPermissionDeniedCount, 1);
         FacetNotifyIntercept("permission");
         return;
@@ -324,12 +328,13 @@ static void FacetInstallPermissionSwizzlesOnce(void) {
 }
 
 void FacetPopupShieldApplyPersistedConfig(void) {
-    gFacetShieldActive = FacetStoredFlag(kFacetPopupShieldEnabledKey);
     // 两条 install 分支**不能跟着开关一起合并**：
     // 剪贴板 swizzle 只在拦截时有用，装了不拦纯属白搭；权限 swizzle 则是两用的——
     // 放行模式下要靠它发 188 §4.4.1 的 L1 预告信号，所以只要信号回调在场就得装。
-    if (gFacetShieldActive) FacetInstallPasteboardSwizzlesOnce();
-    if (gFacetShieldActive || __atomic_load_n(&gFacetPermissionSignalCallback, __ATOMIC_ACQUIRE)) {
+    // A temporarily disabled override may expire back to an enabled baseline.
+    BOOL needsHooks = FacetShieldIsActive() || FacetPopupShieldStoredFlag(kFacetPopupShieldEnabledKey);
+    if (needsHooks) FacetInstallPasteboardSwizzlesOnce();
+    if (needsHooks || __atomic_load_n(&gFacetPermissionSignalCallback, __ATOMIC_ACQUIRE)) {
         FacetInstallPermissionSwizzlesOnce();
     }
 }
@@ -343,7 +348,7 @@ int FacetPopupShieldPermissionDeniedCount(void) {
 }
 
 _Bool FacetPopupShieldActive(void) {
-    return gFacetShieldActive;
+    return FacetShieldIsActive();
 }
 
 void FacetPopupShieldSetPermissionSignalCallback(void (*callback)(const char *)) {
@@ -355,6 +360,8 @@ void FacetPopupShieldSetInterceptCallback(void (*callback)(const char *)) {
 }
 
 #else
+
+void FacetPopupShieldSetOverrideCallback(int (*callback)(void)) {}
 
 void FacetPopupShieldApplyPersistedConfig(void) {
 }

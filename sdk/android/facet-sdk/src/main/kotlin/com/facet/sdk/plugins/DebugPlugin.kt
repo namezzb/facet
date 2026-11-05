@@ -7,6 +7,27 @@ import org.json.JSONArray
 
 internal fun WebSocketServer.debugPlugin(): NativeRequestPlugin = NativeRequestPlugin(
     FacetBuiltinPlugin.DEBUG, mapOf<String, (WsRequest) -> String>(
+        "getDebugLeases" to { request -> MessageCodec.encodeResponse(request.tag, DebugLeases.status()) },
+        "setDebugLease" to { request ->
+            try { MessageCodec.encodeResponse(request.tag, DebugLeases.set(request.params ?: JSONObject())) }
+            catch (e: WatcherSelectorException) { MessageCodec.encodeError(request.tag, e.code, e.message) }
+        },
+        "releaseDebugLease" to { request ->
+            try { MessageCodec.encodeResponse(request.tag, DebugLeases.release(request.params ?: JSONObject())) }
+            catch (e: WatcherSelectorException) { MessageCodec.encodeError(request.tag, e.code, e.message) }
+        },
+        "handleDebugWatcher" to { request ->
+            val holder = request.params?.optString("holder").orEmpty()
+            val deadline = android.os.SystemClock.elapsedRealtime() + 1900L
+            runOnMain(MessageCodec.encodeError(request.tag, "E_DEBUG_UNKNOWN", "Main thread did not finish before deadline")) {
+                if (android.os.SystemClock.elapsedRealtime() >= deadline || !DebugLeases.owned(holder)) {
+                    MessageCodec.encodeError(request.tag, "E_DEBUG_LEASE", "Own an active watcher lease first; queued call may have expired")
+                } else {
+                    val handled = AppAlertWatcher.handleIfNeeded("facet.debug", holder) { ActivityTracker.currentActivity()?.window?.decorView }
+                    MessageCodec.encodeResponse(request.tag, JSONObject().put("handled", JSONArray(handled.map { it.toJson() })))
+                }
+            }
+        },
         "rawCommand" to { request ->
 
                     val response = handleRawCommand(request.params)

@@ -235,7 +235,7 @@ public enum Facet {
             AlertSignalEmitter.emit(reason: "permission-api:" + String(cString: kind))
         }
         FacetPopupShieldSetPermissionSignalCallback(signal)
-        FacetPopupShieldApplyPersistedConfig()
+        PopupShieldStore.applyRuntimeConfig()
         #endif
     }
 
