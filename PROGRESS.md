@@ -29,7 +29,7 @@
 | P08 | 发现与能力：USB/网络/配对、多 App 关联、readiness、健康、doctor | Android/Harmony/Simulator/真机 iOS 清单与 doctor 已接线；ADB server ACK 失败当场取证已接入（inventory/doctor 错误详情携带证据）；配对/SDK 发现等待实现，统一验证后置 |
 | P09 | App 生命周期：安装/卸载/启动/停止/列表、包源、校验 | Android/Harmony/Simulator 基础命令和本地制品校验已接线；iOS 真机 go-ios launch/kill/uninstall 与 .ipa 安装已接入（命令级与装配级验证）；App 列表与远程包源待迁，统一验证后置 |
 | P10 | 设备与窗口：唤醒/旋转/重启/折叠/窗口/TV 焦点等平台能力 | Android/Harmony 电源/旋转与 TV 键唤醒/锁屏清理已接线，reboot 已接入（命令级 fixture 验证）；折叠/窗口/其余待迁 |
-| P11 | 视觉与渲染：样式/字体/布局、遮挡/输入/绘制事实、裁剪/取色/测距/diff | 边距/视觉事实/diff 已迁；其余待实现，统一验证后置 |
+| P11 | 视觉与渲染：样式/字体/布局、遮挡/输入/绘制事实、裁剪/取色/测距/diff | 边距/视觉事实/diff、截图取色（facet_pixel_color，像素级实例通过）已迁；遮挡/输入命中、样式/字体布局其余待实现，统一验证后置 |
 | P12 | 关联数据：self/subtree、共享数据、来源、未知扩展数据保留 | 已迁代码待统一验证 |
 | P13 | LiveView：编码/降级、有界队列、音频、触点、媒体诊断 | 限时原生帧采集/证据已接线，统一验证后置；持续播放/系统流/完整音频触点待迁 |
 | P14 | 录制回放：操作时间线/快照、视频/抽帧/标注、导入导出、replay | 被动交互录制、离线时间线/候选导出、受控顺序回放、媒体帧→MP4 封装与按时刻抽帧已接线（JPEG/H.264 本机 ffmpeg 实例通过）；帧上标注/逐步快照合包待迁，设备验证后置 |
@@ -341,6 +341,11 @@
 - 引入 sharp（原实现同类依赖）作为图像合成底座。`facet_review_burn`：把证据全部走查的 SVG 标注层经 density=72×scale 光栅化对齐物理像素后烧进截图，保存为新的自包含证据（burned.png + burn.json，复用原快照；原图不动）；无走查明确拒绝；截图与快照宽高比不一致（>0.5%）拒绝，不发明坐标映射；光栅化后尺寸核对防错位。`facet_review_crop`：按走查形状逻辑外接框 + padding（默认 40、0..512）裁剪，物理像素整数化并钳制边界，裁剪框在 crop.json 回显；跨证据走查拒绝。
 - 形状外接框（shapeBounds）：pin/text 取点、rect/ellipse 取框、arrow 取两端、freehand 取点集——与走查几何建议同口径。
 - 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 75 项（新增 2 项：1x 像素级〔烧录边框像素被标注覆盖、中心保持原色、裁剪尺寸/像素、无截图/无走查/比例不符/跨证据拒绝〕；2x retina〔逻辑→物理 density 对齐、shapeBounds 三形状〕）。真机截图未验证；Web 界面烧录入口后置。
+
+### P11 · 截图取色（像素级实例通过）
+
+- `facet_pixel_color`：按 screen-logical 坐标采样证据截图的实际像素（sharp extract+raw），可选 radius（1..8，(2r-1)² 平均，边界钳制）返回 rgb/hex 与物理像素坐标、scale、来源资产。语义如实：返回的是渲染结果采样，不是语义颜色声明；坐标越界/无截图/截图与快照比例不一致（>0.5%）明确拒绝，不发明坐标映射。
+- 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 76 项（新增 1 项：scale 1/2 精确采样、radius 平均〔纯色不变 25 采样、半分图跨界混合 R/B 非零 G 恒零〕、越界/无截图/比例不符拒绝）。遮挡/输入命中与其余视觉语义仍待实现。
 
 ### P25 · 版本目录与升级预检（loopback 实例通过）
 
