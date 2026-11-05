@@ -40,6 +40,7 @@ private let webSocketServerLogger = Logger(
 
 public final class WebSocketServer {
     private let configuration: FacetConfiguration
+    private let requestPlugins: NativeRequestPlugins
     private let queue = DispatchQueue(label: "com.facet.sdk.websocket")
     private var listener: NWListener?
     private var stopped = true
@@ -55,6 +56,7 @@ public final class WebSocketServer {
 
     public init(configuration: FacetConfiguration = FacetConfiguration()) throws {
         self.configuration = configuration
+        self.requestPlugins = NativeRequestPlugins(enabled: configuration.builtInPlugins)
     }
 
     /// 在各推送源 `EventSenderRegistry` 里的注册名（每个实例一份）。
@@ -64,7 +66,7 @@ public final class WebSocketServer {
         stopped = false
         backgrounded = false
         #if canImport(UIKit) && canImport(AVFoundation) && canImport(ObjectiveC)
-        VideoLayerFramePatcher.install()
+        if requestPlugins.enabled.contains(.capture) || requestPlugins.enabled.contains(.media) { VideoLayerFramePatcher.install() }
         #endif
         let broadcast: (String, [String: Any]) -> Void = { [weak self] eventName, payload in
             guard let self else { return }
@@ -308,6 +310,10 @@ public final class WebSocketServer {
                 try sendError(tag: request.tag, code: "E_BAD_MESSAGE", message: "expected request", on: connection)
                 return
             }
+            if let error = requestPlugins.rejection(for: request) {
+                send(error, opcode: .text, on: connection)
+                return
+            }
             switch request.method {
             case "getDeviceInfo":
                 showLocalConnectedIfNeeded(connection)
@@ -317,7 +323,7 @@ public final class WebSocketServer {
                 if let source = resolveSource(from: screenshotParams),
                    let collector = CollectorRegistry.shared.collector(forSource: source, oid: selectOid(from: screenshotParams)),
                    let oid = selectOid(from: screenshotParams) {
-                    RequestHandler.gateIfNeeded(method: request.method)
+                    RequestHandler.gateIfNeeded(method: request.method, plugins: requestPlugins)
                     let tag = request.tag
                     collector.screenshot(oid: oid) { [weak self] base64 in
                         if let base64 {
@@ -339,7 +345,7 @@ public final class WebSocketServer {
                 }
                 sendSharedResponse(request: request, rawData: data, on: connection)
             case "getHierarchySnapshot":
-                RequestHandler.gateIfNeeded(method: request.method)
+                RequestHandler.gateIfNeeded(method: request.method, plugins: requestPlugins)
                 let tag = request.tag
                 let hierarchyParams = requestParams(from: data)
                 let minimal = (hierarchyParams["captureMode"] as? String) == "minimal"
@@ -356,7 +362,7 @@ public final class WebSocketServer {
             case "getViewDetail":
                 let detailParams = requestParams(from: data)
                 if resolveSource(from: detailParams) != nil {
-                    RequestHandler.gateIfNeeded(method: request.method)
+                    RequestHandler.gateIfNeeded(method: request.method, plugins: requestPlugins)
                     let tag = request.tag
                     handleGetViewDetailAsync(params: detailParams) { [weak self] result in
                         do {
@@ -372,7 +378,7 @@ public final class WebSocketServer {
                 let screenshotParams = requestParams(from: data)
                 if let source = resolveSource(from: screenshotParams),
                    let collector = screenshotOids(from: screenshotParams).compactMap({ CollectorRegistry.shared.collector(forSource: source, oid: $0) }).first ?? CollectorRegistry.shared.collector(forSource: source) {
-                    RequestHandler.gateIfNeeded(method: request.method)
+                    RequestHandler.gateIfNeeded(method: request.method, plugins: requestPlugins)
                     let tag = request.tag
                     let oids = screenshotOids(from: screenshotParams)
                     let tasks = screenshotTasks(from: screenshotParams)
@@ -392,13 +398,13 @@ public final class WebSocketServer {
                     try? sendError(tag: request.tag, code: "E_COLLECTOR_NODE_UNAVAILABLE", message: "framework nodes are unavailable; capture again", on: connection)
                     return
                 }
-                let dispatch = RequestHandler.dispatchViewScreenshots(request: request, rawData: data)
+                let dispatch = RequestHandler.dispatchViewScreenshots(request: request, rawData: data, plugins: requestPlugins)
                 send(dispatch.response, opcode: .text, on: connection)
                 for event in dispatch.events {
                     try sendEvent(name: "viewScreenshot", data: event, on: connection)
                 }
             case "readConsoleLogs":
-                RequestHandler.dispatchConsoleLogRead(request: request, rawData: data) { [weak self, weak connection] response in
+                RequestHandler.dispatchConsoleLogRead(request: request, rawData: data, plugins: requestPlugins) { [weak self, weak connection] response in
                     guard let self, let connection else { return }
                     self.send(response, opcode: .text, on: connection)
                 }
@@ -408,7 +414,7 @@ public final class WebSocketServer {
                 if let source = resolveSource(from: selectParams),
                    let collector = CollectorRegistry.shared.collector(forSource: source, oid: selectOid(from: selectParams)),
                    let oid = selectOid(from: selectParams) {
-                    RequestHandler.gateIfNeeded(method: request.method)
+                    RequestHandler.gateIfNeeded(method: request.method, plugins: requestPlugins)
                     let tag = request.tag
                     let durationMs = selectDurationMs(from: selectParams)
                     collector.highlight(oid: oid, durationMs: durationMs) { [weak self] ok in
@@ -442,7 +448,7 @@ public final class WebSocketServer {
                 }
                 sendSharedResponse(request: request, rawData: data, on: connection)
             case "hitTestAndHighlightAtPoint":
-                RequestHandler.gateIfNeeded(method: request.method)
+                RequestHandler.gateIfNeeded(method: request.method, plugins: requestPlugins)
                 let hitParams = requestParams(from: data)
                 let tag = request.tag
                 handleHitTestAndHighlightAtPointAsync(params: hitParams) { [weak self] result in
@@ -454,7 +460,7 @@ public final class WebSocketServer {
                 }
                 return
             case "startLiveView":
-                RequestHandler.gateIfNeeded(method: request.method)
+                RequestHandler.gateIfNeeded(method: request.method, plugins: requestPlugins)
                 _ = liveViewSession?.stop()
                 liveViewSession = nil
                 _ = jpegLiveViewSession?.stop()
@@ -521,7 +527,7 @@ public final class WebSocketServer {
                 EventStore.shared.record("facet.liveView.started", params: ["sessionId": sessionId, "streamBackend": "uikit-render", "codec": "h264"])
                 try send(tag: request.tag, result: StartLiveViewResult(ok: true, sessionId: sessionId, streamBackend: "uikit-render", codec: "h264", capabilities: ["hotMaxSize", "hotBitrate"]), on: connection)
             case "stopLiveView":
-                RequestHandler.gateIfNeeded(method: request.method)
+                RequestHandler.gateIfNeeded(method: request.method, plugins: requestPlugins)
                 let framesSent: Int
                 if liveViewConnection == nil || liveViewConnection === connection {
                     framesSent = (liveViewSession?.stop() ?? 0) + (jpegLiveViewSession?.stop() ?? 0)
@@ -534,14 +540,14 @@ public final class WebSocketServer {
                 }
                 try send(tag: request.tag, result: StopLiveViewResult(ok: true, framesSent: framesSent), on: connection)
             case "requestKeyframe":
-                RequestHandler.gateIfNeeded(method: request.method)
+                RequestHandler.gateIfNeeded(method: request.method, plugins: requestPlugins)
                 if liveViewConnection == nil || liveViewConnection === connection {
                     liveViewSession?.requestKeyframe()
                 }
                 EventStore.shared.record("facet.liveView.keyframeRequested", params: [:])
                 try send(tag: request.tag, result: OkResult(ok: true), on: connection)
             case "updateLiveView":
-                RequestHandler.gateIfNeeded(method: request.method)
+                RequestHandler.gateIfNeeded(method: request.method, plugins: requestPlugins)
                 let params = requestParams(from: data)
                 if liveViewConnection == nil || liveViewConnection === connection {
                     let fps = params.keys.contains("fps") ? intParam(params, key: "fps", defaultValue: 30, minValue: 1, maxValue: 60) : nil
@@ -580,7 +586,8 @@ public final class WebSocketServer {
                 request: request,
                 rawData: rawData,
                 sdkVersion: configuration.sdkVersion,
-                performAlertGate: performAlertGate
+                performAlertGate: performAlertGate,
+                plugins: requestPlugins
             ),
             opcode: .text,
             on: connection

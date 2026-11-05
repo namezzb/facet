@@ -11,6 +11,7 @@ final class WebSocketClient {
     private let pairCode: String?
     private var relayToken: String?
     private let sdkVersion: Int
+    private let requestPlugins: NativeRequestPlugins
     private let host: String
     private let port: Int
     private let queue = DispatchQueue(label: "com.facet.sdk.ws-client")
@@ -38,6 +39,7 @@ final class WebSocketClient {
         self.pairCode = pairCode
         self.relayToken = relayToken
         self.sdkVersion = sdkVersion
+        self.requestPlugins = NativeRequestPlugins(enabled: Facet.currentBuiltinPlugins())
         self.wsScheme = wsScheme
         self.basePath = basePath
 
@@ -76,7 +78,7 @@ final class WebSocketClient {
     func start() {
         stopped = false
         #if canImport(UIKit) && canImport(AVFoundation) && canImport(ObjectiveC)
-        VideoLayerFramePatcher.install()
+        if requestPlugins.enabled.contains(.capture) || requestPlugins.enabled.contains(.media) { VideoLayerFramePatcher.install() }
         #endif
         let broadcast: (String, [String: Any]) -> Void = { [weak self] eventName, payload in
             guard let self else { return }
@@ -257,6 +259,7 @@ final class WebSocketClient {
                 return
             }
 
+            if let error = requestPlugins.rejection(for: request) { sendRaw(error); return }
             // LiveView methods need special handling (transport-specific session management)
             switch request.method {
             case "startLiveView":
@@ -269,11 +272,11 @@ final class WebSocketClient {
             case "updateLiveView":
                 handleUpdateLiveView(request: request, rawData: data)
             case "readConsoleLogs":
-                RequestHandler.dispatchConsoleLogRead(request: request, rawData: data) { [weak self] response in
+                RequestHandler.dispatchConsoleLogRead(request: request, rawData: data, plugins: requestPlugins) { [weak self] response in
                     self?.sendRaw(response)
                 }
             case "getViewScreenshots":
-                let dispatch = RequestHandler.dispatchViewScreenshots(request: request, rawData: data)
+                let dispatch = RequestHandler.dispatchViewScreenshots(request: request, rawData: data, plugins: requestPlugins)
                 sendRaw(dispatch.response)
                 for event in dispatch.events {
                     try? sendEvent(name: "viewScreenshot", data: event)
@@ -283,7 +286,8 @@ final class WebSocketClient {
                 let response = RequestHandler.dispatch(
                     request: request,
                     rawData: data,
-                    sdkVersion: sdkVersion
+                    sdkVersion: sdkVersion,
+                    plugins: requestPlugins
                 )
                 sendRaw(response)
             }

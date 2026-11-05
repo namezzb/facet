@@ -13,9 +13,11 @@ import FacetSDKObjC
 #endif
 
 public enum Facet {
+    public enum StartError: Error { case pluginProfileRequiresAppRestart }
     private static let lock = NSRecursiveLock()
     private static var server: WebSocketServer?
     private static var localConfigurationState = LocalConfigurationState()
+    private static var installedBuiltinPlugins: Set<FacetBuiltinPlugin>?
     #if canImport(UIKit)
     private static var lifecycleObserversInstalled = false
     #endif
@@ -29,23 +31,29 @@ public enum Facet {
     public static func start(configuration: FacetConfiguration = FacetConfiguration()) throws {
         let next = try WebSocketServer(configuration: configuration)
         lock.lock()
+        let selected = configuration.builtInPlugins.union([.identity])
+        if let installed = installedBuiltinPlugins, installed != selected {
+            lock.unlock()
+            throw StartError.pluginProfileRequiresAppRestart
+        }
+        installedBuiltinPlugins = selected
         let previous = server
         server = next
         localConfigurationState.record(configuration)
         lock.unlock()
 
         previous?.stop()
-        installVideoLayerCapture()
-        applyPopupShield()
-        installWebViewCollector()
-        installVirtualViewCollectors()
+        if configuration.builtInPlugins.contains(.capture) || configuration.builtInPlugins.contains(.media) { installVideoLayerCapture() }
+        if configuration.builtInPlugins.contains(.debug) { applyPopupShield() }
+        if configuration.builtInPlugins.contains(.webview) { installWebViewCollector() }
+        if configuration.builtInPlugins.contains(.frameworks) { installVirtualViewCollectors() }
         next.start()
         installLifecycleObservers()
         // planning/32 sources.device —— 人手直接摸屏幕的触点流。必须在 server.start()
         // 之后装：推送出口是在那里注册的，早装则首批触点没有推送口，静默丢掉。
-        DeviceTouchEmitter.install()
+        if configuration.builtInPlugins.contains(.events) { DeviceTouchEmitter.install() }
         // planning/335 P3 —— 界面树变化信号。同样在 server.start() 之后：发送器是那里注册的。
-        ViewTreeChangeEmitter.install()
+        if configuration.builtInPlugins.contains(.events) { ViewTreeChangeEmitter.install() }
         EventStore.shared.record("facet.sdk.started", params: [
             "portStart": Int(configuration.portRange.lowerBound),
             "portEnd": Int(configuration.portRange.upperBound),
@@ -81,6 +89,12 @@ public enum Facet {
         lock.lock()
         defer { lock.unlock() }
         return localConfigurationState.current.applicationDeviceId
+    }
+
+    internal static func currentBuiltinPlugins() -> Set<FacetBuiltinPlugin> {
+        lock.lock()
+        defer { lock.unlock() }
+        return localConfigurationState.current.builtInPlugins
     }
 
     private static var appBuildId: String?

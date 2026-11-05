@@ -140,3 +140,10 @@
 - 新增 `facet_sdk_read` / `facet_capabilities` / `facet_capability_invoke`，读取 SDK 事件、console、窗口与调试状态；动态查询原生 registry 的版本/方法/readiness，调用前再次检查实际声明。
 - 原生扩展调用独立契约，统一经过任务/租约/会话/设备身份校验；不解释业务 payload、不执行 rawCommand、不做写入重试。requestId 用于原生关联，当前不承诺此入口持久去重或远端执行 fence。
 - `pnpm typecheck && pnpm build` 通过；未执行新扩展调用。原生日志启停、事件订阅、跨平台设备发现、文件与系统工具仍待接线。
+
+### N02 · iOS 内置插件分发
+
+- 将 RequestHandler 的领域处理器迁入 identity/capture/input/inspect/events/logs/debug/extensions 八个插件文件；原分发入口只保留路由与编码。media/webview/frameworks 纳入同一目录与启动选择。
+- FacetConfiguration 选择 builtInPlugins，identity 固定保留；本地与反连 transport 均在特殊分支前检查插件状态，关闭的能力返回 E_PLUGIN_DISABLED。getBuiltinPlugins 可经 facet_sdk_read 查看真实方法归属。
+- 采集/媒体 patcher、WebView/虚拟树安装、调试与事件 hook 按选定插件启用；改变已安装 hook 的 profile 必须重启 App，拒绝假热卸载。
+- SwiftPM macOS 编译与 Xcode iOS Simulator 双架构编译通过。没有装机或运行实例测试；media 回调与原生资源进一步抽离仍待迁移，Android/Harmony 对应分发尚未拆分。

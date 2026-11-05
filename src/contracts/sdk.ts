@@ -2,7 +2,7 @@ import type { ServiceRef } from '../runtime/contracts.js';
 import { FacetError } from './errors.js';
 
 /** This surface is deliberately read-only. Device writes require a separate authority-bound contract. */
-export const sdkReadMethods = ['getDeviceInfo', 'getHierarchySnapshot', 'getScreenshot', 'getViewDetail', 'getWindowGeometry', 'getEvents', 'readConsoleLogs', 'getAlertWatcher', 'getPopupShield', 'getWindowSecureBypass', 'devicePluginListCapabilities'] as const;
+export const sdkReadMethods = ['getDeviceInfo', 'getHierarchySnapshot', 'getScreenshot', 'getViewDetail', 'getWindowGeometry', 'getEvents', 'readConsoleLogs', 'getAlertWatcher', 'getPopupShield', 'getWindowSecureBypass', 'devicePluginListCapabilities', 'getBuiltinPlugins'] as const;
 export type SdkReadMethod = typeof sdkReadMethods[number];
 export interface ReadOptions { signal?: AbortSignal; timeoutMs?: number }
 export interface SdkIdentity {
