@@ -16,7 +16,9 @@ import { actionsPlugin } from './plugins/actions/index.js';
 import { actionToolsPlugin } from './plugins/tools/actions.js';
 import { inspectionPlugin } from './plugins/inspection/index.js';
 import { designTokensPlugin } from './plugins/design-tokens/index.js';
+import { tokenCatalogFilePlugin } from './plugins/design-tokens/catalog-file.js';
 import { inspectionToolsPlugin, tokenToolsPlugin } from './plugins/tools/inspection.js';
+import { catalogTokenToolsPlugin } from './plugins/tools/token-catalog.js';
 import { sdkToolsPlugin } from './plugins/tools/sdk.js';
 import { platformPlugin } from './plugins/platform/index.js';
 import { platformToolsPlugin } from './plugins/tools/platform.js';
@@ -41,8 +43,9 @@ import { reviewToolsPlugin } from './plugins/tools/reviews.js';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
-export function agentProfile(options: { directory: string; sdkUrl?: string; expectedApp?: string; control?: boolean; authorityDirectory?: string; platformTools?: boolean }): PluginDefinition[] {
+export function agentProfile(options: { directory: string; sdkUrl?: string; expectedApp?: string; control?: boolean; authorityDirectory?: string; platformTools?: boolean; designCatalog?: string }): PluginDefinition[] {
   const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin(), inspectionPlugin(), inspectionToolsPlugin(), designTokensPlugin(), tokenToolsPlugin(), recordingAnalysisPlugin(), recordingAnalysisToolsPlugin(), reviewsPlugin(resolve(options.directory, 'reviews')), reviewToolsPlugin()];
+  if (options.designCatalog) plugins.push(tokenCatalogFilePlugin(options.designCatalog), catalogTokenToolsPlugin());
   if (options.platformTools) for (const platform of ['android', 'harmony', 'ios-simulator'] as const) {
     plugins.push(platformPlugin(platform), platformToolsPlugin(platform), deviceManagementPlugin(platform, options.control), deviceManagementToolsPlugin(platform, options.control));
   }
@@ -55,7 +58,7 @@ export function agentProfile(options: { directory: string; sdkUrl?: string; expe
   return plugins;
 }
 
-export function profile(name: string, options: InspectorOptions & { sdkUrl?: string; directory?: string; expectedApp?: string; authorityDirectory?: string }): PluginDefinition[] {
+export function profile(name: string, options: InspectorOptions & { sdkUrl?: string; directory?: string; expectedApp?: string; authorityDirectory?: string; designCatalog?: string }): PluginDefinition[] {
   if (name === 'empty') return [];
   if (name === 'device-inspector') {
     if (!options.directory) throw new Error('device-inspector requires an evidence directory');

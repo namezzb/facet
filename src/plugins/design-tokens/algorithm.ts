@@ -1306,3 +1306,53 @@ export function parseDesignModeQuery(text: string | null | undefined): Record<st
   }
   return axes;
 }
+
+// ───────────────────────── provider annotate 返回的形状校验（原 server design-tokens service） ─────────────────────────
+
+/** annotate 返回的 `references`：形状不对的条目丢掉。 */
+export function readReferences(raw: unknown): Record<string, string[]> | undefined {
+  const refs = raw && typeof raw === 'object' ? (raw as { references?: unknown }).references : undefined;
+  if (!refs || typeof refs !== 'object' || Array.isArray(refs)) return undefined;
+  const out: Record<string, string[]> = {};
+  for (const [cls, tokens] of Object.entries(refs)) {
+    if (!Array.isArray(tokens)) continue;
+    const names = tokens.filter((t): t is string => typeof t === 'string' && t.length > 0);
+    if (names.length) out[cls] = names;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+const MAX_FACTS = 50_000;
+
+/**
+ * annotate 返回的 `facts`（调用点事实）：形状不对的条目丢掉；一条至少要有一个句柄（ivar / id / self）。
+ * `factsSource` 说明事实从哪来，`pending` 表示这次构建的事实还在准备、先给的是兜底那份。
+ */
+export function readFacts(raw: unknown): { facts?: DesignTokenFact[]; source?: string; pending?: boolean } {
+  const r = raw && typeof raw === 'object' ? raw as { facts?: unknown; factsSource?: unknown; pending?: unknown } : {};
+  const out: DesignTokenFact[] = [];
+  for (const item of Array.isArray(r.facts) ? r.facts : []) {
+    if (out.length >= MAX_FACTS) break;
+    const f = item && typeof item === 'object' ? item as Record<string, unknown> : {};
+    const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+    const host = str(f.host);
+    const qhost = str(f.qhost);
+    if (f.qhost !== undefined && !qhost) continue;
+    const field = str(f.field);
+    const tokens = Array.isArray(f.tokens) ? f.tokens.filter((t): t is string => typeof t === 'string' && t.length > 0) : [];
+    // 写死的值（D49）：颜色 #AARRGGBB，数值有限
+    const literals = Array.isArray(f.literals)
+      ? f.literals.filter((v): v is string | number => (typeof v === 'string' && /^#[0-9A-Fa-f]{8}$/.test(v)) || (typeof v === 'number' && Number.isFinite(v)))
+      : [];
+    const ivar = str(f.ivar);
+    const id = str(f.id);
+    if (!host || !field || (!tokens.length && !literals.length) || (!ivar && !id && f.self !== true)) continue;
+    out.push({
+      host, ...(qhost ? { qhost } : {}), field: field as DesignTokenFieldPath, tokens, ...(literals.length ? { literals } : {}),
+      ...(ivar ? { ivar } : {}), ...(id ? { id } : {}), ...(f.self === true ? { self: true } : {}),
+    });
+  }
+  const source = typeof r.factsSource === 'string' && r.factsSource ? r.factsSource : undefined;
+  return { ...(out.length ? { facts: out } : {}), ...(source ? { source } : {}), ...(r.pending === true ? { pending: true } : {}) };
+}
+

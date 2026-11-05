@@ -8,6 +8,6 @@ export interface Inspection {
 }
 export const inspection: ServiceRef<Inspection> = { name: 'facet.inspection' };
 export interface DesignTokens {
-  evaluate(snapshot: Observation, catalog: unknown, options?: { axes?: Record<string, string>; windowWidthDp?: number }): unknown;
+  evaluate(snapshot: Observation, catalog: unknown, options?: { axes?: Record<string, string>; windowWidthDp?: number; references?: Record<string, string[]>; facts?: unknown[] }): unknown;
 }
 export const designTokens: ServiceRef<DesignTokens> = { name: 'facet.design-tokens' };

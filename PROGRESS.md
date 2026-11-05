@@ -8,8 +8,8 @@
 
 - 骨架、iOS 只读链路、证据、CLI/MCP/Web、本机使用权已有实例证据。新批次已迁动作/分析、四端 SDK、平台工具、媒体/录制回放、日志/诊断、文件、调试与走查；这些新能力待统一验证。
 - 原始参考：coowise2 `cf21b70aca77c2fc8b5d1a461fbe3c9cce4e26e4` 上的新运行骨架；不链接旧 Server/Gateway。
-- 2026-11-05 本轮收口于 P18 离线走查；按用户要求停止新增迁移批次，交由下一位 Agent 接手。完整目标尚未完成，下表所有未完成项继续保留。
-- 后续仍按功能域迁入代码、最小检查后提交推送，设备与完整回归统一后置。建议下一批先接 P19 catalog 插件装配，再推进 P20 消费界面；这是接手建议，不改变 K1、P07–P17、P21–P25、原生和业务适配的剩余范围。
+- 2026-11-05 新会话按交接继续批量迁移：P19 外部 catalog 插件装配已接入（契约、文件 provider、CLI/MCP 工具与 `--design-catalog` 装配）。完整目标尚未完成，下表所有未完成项继续保留。
+- 后续仍按功能域迁入代码、最小检查后提交推送，设备与完整回归统一后置。P19 之后建议推进 P20 消费界面；这是接手建议，不改变 K1、P07–P17、P20–P25、原生和业务适配的剩余范围。
 
 ## 完整功能范围
 
@@ -37,7 +37,7 @@
 | P16 | 平台诊断：崩溃、进程、定位、受控 exec、底层工具就绪 | iOS 真机进程/崩溃列表与受控报告读取已接线；定位/exec/其余平台待迁，统一验证后置 |
 | P17 | 调试控制：watcher、系统弹窗、popup shield、设计模式与保护状态租约 | 双端 App watcher/设计模式、iOS popup shield 临时租约已接线；系统弹窗/安全窗口/console 控制待迁，统一验证后置 |
 | P18 | 走查：标注/评论/状态、证据导出、复验关联 | 离线服务/CLI/MCP、形状绑定/测距、评论/状态/复验证据、SVG/完整包导入导出已接线；交互界面、截图合成/裁剪、录制时间锚待接 |
-| P19 | 设计 Token：catalog、匹配/归属、写死值证据、多模式版本、覆盖率 | 算法与工具已迁；catalog 插件装配/界面待接 |
+| P19 | 设计 Token：catalog、匹配/归属、写死值证据、多模式版本、覆盖率 | 算法/工具/文件 catalog provider 与 CLI/MCP `--design-catalog` 装配已接线；消费界面待接（P20） |
 | P20 | 组织界面：多标签/快照、世界画布/泳道、设备墙、移动端布局 | 待实现 |
 | P21 | Agent：AgentChat、ACP/多 Agent、文件与 diff、会话和选择上下文 | 待实现 |
 | P22 | 自动化：locator/断言、Vitest/Playwright fixtures、租约、trace 与报告 | 待实现 |
@@ -231,3 +231,11 @@
 - 新增 8 个 `facet_review_*` 工具。CLI/MCP actor 固定 agent，只能置 open/fixed-pending-review；受信入口可调用 user 路径，verified 必须关联 passed 复验声明与实际存在的同 App/平台证据。这里校验的是关联与声明，未运行测试或替代人工结论；带身份认证的人工 UI 仍待接入，Node 插件间 actor/namespace 不是 OS 权限隔离。
 - 专用 review ZIP 携带记录、原始/复验证据包、逻辑坐标 SVG 覆盖层；最多 100 条/8 份证据/64 MiB（包含内层展开预算）。导入重分配本地主键/证据 ID，按 origin store/id 去重，保留本地修改；导入结论标记 imported，不当成本机复核。证据与走查分开落盘，失败可能留下已导入的固定证据，错误给出 ID；最终提交/清理失败时应先回读再清理。普通 evidence_export 不自动附加走查，使用 review_export。
 - `pnpm typecheck && pnpm build`、`pnpm exec vitest run test/reviews.test.ts`：2 项通过，覆盖完整离线往返、两个运行实例竞争、状态边界、几何测距、SVG 文本转义、缺失证据、导入篡改与损坏库不覆盖。未跑设备/全量回归；Web 编辑器、人工入口、截图烧录/裁剪、录制视频时间锚和 Hub 同步仍待后续插件。
+
+### P19 · 外部 catalog 插件装配（待统一产品验证）
+
+- 新增 `tokenCatalog` 契约：版本列表、按端读取、可选的 context（模式轴）与 annotate（源码引用/调用点事实）收窄入口；算法与装配不写死业务 catalog，业务插件可另起 provider 提供同一契约。`facet_design_tokens`（inline catalog）保持不变，两者可并存。
+- 文件 provider 插件：目录内 `catalog.json` 为默认那份、`*.catalog.json` 文件名为 label；按 mtime 重读变更文件，不常驻 watcher；结构不合法如实报 problems，不静默跳过默认那份。请求版本认 `version` 或 label，platform 不匹配的 catalog 不提供。
+- 新工具 `facet_design_tokens_catalog`（CLI/MCP 同目录）：默认/版本/label 选 catalog，axis 请求 › provider context › 无（对全部模式比），响应如实带 `status: ok/noCatalog/invalidCatalog/unknownVersion`、`catalogVersions`、`modeSource`、覆盖率与按根 results；支持 `pairWith` 跨模式配对（要求两快照根数一致）、`status` 过滤与 `summary`。从原 service 迁入 `readReferences`/`readFacts` 形状校验，evaluate 契约扩展 references/facts 收窄输入。
+- 装配：`agentProfile` / `device-inspector` / CLI `--design-catalog DIR` 与 `main --design-catalog`；未指定时不装 provider 与工具，离线基础工具不受影响。
+- 验证：`pnpm typecheck && pnpm build`；`pnpm test` 全量 42 项通过（新增 `test/token-catalog.test.ts` 3 项：默认/label/平台过滤/axis 来源/过滤/summary/mtime 重读、unknownVersion/invalidCatalog/noCatalog 状态、pairWith 根数拒绝与未装配时工具不注册）；CLI 冒烟：`facet tools --design-catalog DIR` 列出该工具、不带参数不出现。未跑设备；消费界面与 annotate/context 的业务 provider 留待 P20 及后续。
