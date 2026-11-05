@@ -5,6 +5,7 @@ import { decodeSdkIdentity, sdkReadMethods, type ReadOptions, type SdkIdentity, 
 
 export interface SdkOptions {
   url: string;
+  expectedApp?: string;
   enableInput?: boolean;
   connectTimeoutMs?: number;
   requestTimeoutMs?: number;
@@ -88,6 +89,7 @@ export class SdkSocket {
       if (signal.aborted) aborted();
     });
     this.info = decodeSdkIdentity(await this.read('getDeviceInfo', {}, { signal }));
+    if (this.options.expectedApp && this.info.appBundleId !== this.options.expectedApp) throw new FacetError('E_TARGET_MISMATCH', 'SDK belongs to another app');
   }
 
   describe() {

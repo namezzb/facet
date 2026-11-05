@@ -113,3 +113,9 @@
 - 迁移 iOS `inputCommand` 语义，接入 Facet authority；每次写入前重读设备身份、校验真实 lease 到期时间、session 和 native runtimeId。
 - 支持 tap/doubleTap/longPress/swipe/text/key/dismissKeyboard；WebSocket 写入发送后遇到取消、超时、断线统一报告 unknown，不自动重放；明确区分 SDK acknowledged 与任务验证成功。
 - CLI/MCP 共用 `facet_input`。本批仅 `pnpm typecheck && pnpm build` 通过；未执行新设备写入、未跑回归。框架虚拟节点输入和远端 fence 仍未覆盖。
+
+### P07b · 语义动作与等待（待统一验证）
+
+- 迁移 swipe-geometry 与 text-entry 流程：新鲜快照 strict 定位、两帧稳定性、原生身份守卫；fill/clear 聚焦、最多 500 次退格、确认空值后填入并复验。无法观测的值不当成空字符串。
+- actions 插件独立提供 perform/wait，CLI/MCP 暴露 `facet_action` / `facet_wait`；请求 ID 原子占位并保存结果，进程中断保留 unknown，重复请求不重新派发。SDK 回执与字段值复验分开。
+- `pnpm typecheck && pnpm build` 通过；本批未执行设备动作与回归。完整遮挡事实、跨框架输入、动作证据归档与统一验收仍待推进。
