@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>310 transparent overlay</title><style>
+html,body{margin:0;background:transparent;font:12px sans-serif}
+/* role=button + cursor:pointer 是采集器读得到的可点信号；addEventListener 挂了什么，
+   页面脚本自己都读不到（只有 DevTools 的 getEventListeners 能），所以「纯 div + 监听器」
+   静态上必然是未知。#plain-card 就是这条限制的对照组。 */
+.card{position:absolute;left:16px;width:240px;height:88px;box-sizing:border-box;padding:4px;color:white}
+.tappable{cursor:pointer}
+#plain-card{position:absolute;left:272px;top:56px;width:96px;height:88px;box-sizing:border-box;padding:4px;background:#7a4fd4;color:white}
+#opaque-card{top:56px;background:#2864dc}
+#translucent-card{top:168px;background:rgba(40,100,220,.35)}
+#nohit-card{top:392px;background:#e04040;pointer-events:none}
+#h5-button{position:absolute;left:16px;top:504px;width:240px;height:56px;box-sizing:border-box;padding:0;border:0;outline:none;appearance:none;-webkit-appearance:none;background:#22aa66;color:white;font:12px sans-serif}
+#fixture-variant{position:absolute;left:16px;top:8px;height:16px;color:#404040}
+/* 绝对定位，落在所有被测分区之外，不影响任何卡片的几何。 */
+#h5-receipt{position:absolute;left:16px;top:640px;width:300px;height:20px;color:#404040;background:#eeeeee}
+</style></head><body>
+<div id="fixture-variant">loading</div>
+<div id="opaque-card" class="card tappable" role="button">opaque</div>
+<div id="translucent-card" class="card tappable" role="button">translucent 35%</div>
+<div id="nohit-card" class="card">opaque, pointer-events:none</div>
+<div id="plain-card">纯 div + 监听器：静态不可知</div>
+<button id="h5-button">h5 button (<span id="h5-count">0</span>)</button>
+<div id="h5-receipt">H5 尚未收到点击</div>
+<script>
+document.getElementById('fixture-variant').textContent=document.documentElement.dataset.variant||'base';
+var receipt=document.getElementById('h5-receipt');
+// 不透明/半透明卡片本来就是指针目标，只是没人监听 —— 点了没反应看着像坏了。
+// #nohit-card 故意不挂：它是 pointer-events:none，按定义收不到点击，那正是对照组。
+['opaque-card','translucent-card','h5-button','plain-card'].forEach(function(id){
+  document.getElementById(id).addEventListener('click',function(){receipt.textContent='received:'+id});
+});
+var count=0;document.getElementById('h5-button').addEventListener('click',function(){document.getElementById('h5-count').textContent=++count});
+</script></body></html>

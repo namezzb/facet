@@ -1,0 +1,11 @@
+{
+  "module": {
+    "name": "facetInterface",
+    "type": "har",
+    "deviceTypes": [
+      "default",
+      "phone",
+      "tablet"
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "sourceCommit": "cf21b70aca77c2fc8b5d1a461fbe3c9cce4e26e4",
+  "sourceFiles": 387,
+  "excluded": [
+    "sdk/android/README.md",
+    "sdk/android/coowise-sdk/src/main/jniLibs/arm64-v8a/libcoowise_paint_inspector.so",
+    "sdk/android/coowise-sdk/src/main/jniLibs/armeabi-v7a/libcoowise_paint_inspector.so",
+    "sdk/android/coowise-sdk/src/main/jniLibs/x86/libcoowise_paint_inspector.so",
+    "sdk/android/coowise-sdk/src/main/jniLibs/x86_64/libcoowise_paint_inspector.so",
+    "sdk/flutter/CHANGELOG.md",
+    "sdk/flutter/README.md",
+    "sdk/flutter/pubspec.lock",
+    "sdk/harmony/AppScope/app.json5",
+    "sdk/harmony/AppScope/resources/base/element/string.json",
+    "sdk/harmony/AppScope/resources/base/media/app_icon.png",
+    "sdk/harmony/README.md",
+    "sdk/harmony/interface/AppScope/app.json5",
+    "sdk/harmony/interface/AppScope/resources/base/element/string.json",
+    "sdk/harmony/interface/AppScope/resources/base/media/app_icon.svg",
+    "sdk/harmony/interface/library/BuildProfile.ets",
+    "sdk/harmony/library/BuildProfile.ets",
+    "sdk/harmony/library/oh-package-lock.json5",
+    "sdk/ios/.mtl/build_configs/Debug.json",
+    "sdk/ios/.mtl/build_configs/Default.json",
+    "sdk/ios/.mtl/build_configs/Release.json",
+    "sdk/ios/.mtl/config.json",
+    "sdk/ios/.mtl/deploy_configs/Default.json",
+    "sdk/ios/README.md",
+    "sdk/shared/webview/README.md"
+  ],
+  "notes": [
+    "Tracked HEAD only; dirty workspace files excluded",
+    "Native symbols renamed to Facet",
+    "Private build repositories and business reflection removed",
+    "JNI binaries require source rebuild; no renamed binary reuse",
+    "Native build and device validation deferred by user"
+  ]
+}

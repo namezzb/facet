@@ -43,10 +43,10 @@
 | P23 | 插件分发：安装/更新/审批/回滚、懒激活、Panel/overlay、secret/fetch/存储 | 待实现 |
 | P24 | 远程：device-host/client、Hub/relay、共享、认证与所有权 | 待实现 |
 | P25 | 运维：依赖准备、版本目录、升级预检/维护/恢复、主机升级、guides | 待实现 |
-| N01 | Android SDK：原生采集/输入/截图/生命周期、业务中立扩展点 | 待实现 |
-| N02 | iOS SDK：原生采集/输入/截图/生命周期、业务中立扩展点 | 待实现 |
-| N03 | Harmony SDK：ArkUI/窗口/输入/截图、业务中立扩展点 | 待实现 |
-| N04 | 框架采集：WebView/Flutter/Compose/SwiftUI/自绘，分别记录平台覆盖 | 待实现 |
+| N01 | Android SDK：原生采集/输入/截图/生命周期、业务中立扩展点 | 已迁源码；原生拆分/构建/设备验收待完成 |
+| N02 | iOS SDK：原生采集/输入/截图/生命周期、业务中立扩展点 | 已迁源码；原生拆分/构建/设备验收待完成 |
+| N03 | Harmony SDK：ArkUI/窗口/输入/截图、业务中立扩展点 | 已迁源码；原生拆分/构建/设备验收待完成 |
+| N04 | 框架采集：WebView/Flutter/Compose/SwiftUI/自绘，分别记录平台覆盖 | 已迁源码；原生拆分/构建/设备验收待完成 |
 | B01 | 外部业务适配：OneArch/网络/Mock/埋点/路由/任务平台，真实业务独立 E2E | 待实现 |
 
 ## 验收记录
@@ -126,3 +126,11 @@
 - inspection 插件提供几何边距、最近祖先 per-category self/subtree 继承与共享引用解引用、视觉原始事实、快照 diff。design-tokens 插件接受外部 catalog，保留颜色距离、模式取值、绑定/候选及覆盖率算法；不含业务 catalog。
 - CLI/MCP 增加 facet_spacing / facet_associated / facet_visual / facet_diff / facet_design_tokens。未知几何不补零；几何候选不冒充真实遮挡结论。
 - `pnpm typecheck && pnpm build` 通过。原生绘制/窗口映射、完整视觉裁剪与 Token 平台投影仍需统一实例验收；未跑新测试。
+
+### N01–N04 · 四端源码独立迁入（未原生构建）
+
+- 从参考仓 **tracked HEAD** 迁入 387 份 SDK 源码/构建配置/既有测试，未读取其未提交修改；另迁 watcher golden fixture，原生包、符号和 DOM bridge 统一 Facet 命名。清单见 sdk/MIGRATION.json。
+- 保留 Android/iOS/Harmony 原生采集、截图/输入、渲染事实、WebView/Flutter 桥、DevicePluginRuntime/CollectorRegistry、媒体/事件/调试代码。按平台提供 native-static-plugin 描述，内核不加载原生代码。
+- 移除私有 Maven、MTL/tcpkg 发布依赖；Harmony 接口切换仓内依赖。Android 业务 recorder 反射改 appStateProvider；虚拟树改显式 registerVirtualCollector 或配置工厂。
+- Android JNI 只迁源码；namespace 已更改，旧 .so 不复用，可用 -PfacetPaintInspector 重建。没有声明绘制探针已经可用。
+- **验证等级：源码迁入 + 静态路径/依赖检查。未执行原生构建、原生测试或装机。** 原生单体 dispatcher 尚需继续拆为细粒度插件，其他分支的 Compose/SwiftUI 专项 collector 没有冒充已迁。

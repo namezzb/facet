@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>310 DOM input</title><style>
+body{margin:8px;font:11px sans-serif;background:white}main{display:grid;grid-template-columns:repeat(2,155px);gap:8px}.cell{height:110px;position:relative;background:#eee;padding:4px;box-sizing:border-box}button{font:10px sans-serif;width:105px;height:25px;border:0;background:#fd4;color:black;margin-top:10px}.overlap{position:relative}.overlap button{position:absolute;left:8px;top:0}#pe-none{pointer-events:none;background:#adf}.no-pointer{pointer-events:none}#pe-child{pointer-events:auto}iframe{width:140px;height:60px;border:0}dialog{padding:8px;border:1px solid #999;width:265px;margin:0;position:fixed;left:20px;top:160px;background:white}dialog::backdrop{background:rgba(0,0,0,.1)}#second{top:390px}#popover{position:fixed;left:20px;top:550px;margin:0}
+</style></head><body><main>
+<div class="cell">pointer-events none<div class="overlap"><button id="pe-under">under</button><button id="pe-none">none cover</button></div></div>
+<div class="cell no-pointer">child override<button id="pe-child">auto child</button></div>
+<div class="cell" inert>inert ancestor<button id="inert-child" style="pointer-events:auto">inert child</button></div>
+<div class="cell" id="shadow-host">inert slot<button id="slotted" slot="control">slotted</button></div>
+<div class="cell" inert>inert frame<iframe id="inert-frame" srcdoc="<button id='frame-button' onclick=&quot;this.textContent='clicked'&quot; style='width:100px;height:25px'>frame button</button>"></iframe></div>
+<div class="cell">normal background<button id="outside">outside</button></div>
+<div class="cell">modal<button id="open-modal">open modal</button></div>
+<div class="cell">popover<button id="open-popover">open popover</button></div>
+<div class="cell">pointer-events none frame<iframe id="pe-frame" style="pointer-events:none" srcdoc="<button id='pe-frame-button' style='pointer-events:auto;width:100px;height:25px' onclick=&quot;this.textContent='clicked'&quot;>frame auto</button>"></iframe></div>
+<div class="cell" inert>inert frame + modal<iframe id="modal-frame" srcdoc="<dialog id='frame-modal' style='width:110px;padding:2px;margin:0;left:2px;top:2px'><button id='frame-modal-allowed' onclick=&quot;this.textContent='clicked'&quot;>inner modal</button></dialog><script>document.getElementById('frame-modal').showModal()</script>"></iframe></div>
+<div class="cell">hidden modal<button id="open-hidden">open hidden</button></div>
+</main>
+<div id="inert-modal-parent" inert><dialog id="first"><div>modal escapes inert ancestor</div><button id="modal-allowed">modal target</button><div inert><button id="modal-inert">inner inert</button></div><button id="open-second">open second</button><button id="close-first">close first</button></dialog><div id="popover" popover><button id="popover-target">popover inert</button></div></div>
+<dialog id="second"><div>second modal</div><button id="second-target">second target</button><button id="close-second">close second</button></dialog>
+<dialog id="hidden-modal" style="display:none"></dialog>
+<script>
+document.getElementById('shadow-host').attachShadow({mode:'open'}).innerHTML='<div inert><slot name="control"></slot></div>';
+document.querySelectorAll('button').forEach(function(b){b.onclick=function(){b.dataset.clicks=String(Number(b.dataset.clicks||0)+1);b.textContent='clicked '+b.dataset.clicks}});
+document.getElementById('open-hidden').onclick=function(){document.getElementById('hidden-modal').showModal()};
+document.getElementById('open-modal').onclick=function(){document.getElementById('first').showModal()};
+document.getElementById('open-second').onclick=function(){document.getElementById('second').showModal()};
+document.getElementById('close-first').onclick=function(){document.getElementById('first').close()};
+document.getElementById('close-second').onclick=function(){document.getElementById('second').close()};
+document.getElementById('open-popover').onclick=function(){var p=document.getElementById('popover');if(p.showPopover)p.showPopover();else this.textContent='unsupported'};
+</script></body></html>

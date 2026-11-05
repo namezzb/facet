@@ -7,3 +7,24 @@ coverage/
 !.env.example
 .DS_Store
 *.log
+
+# Native build products and machine configuration
+.gradle/
+.build/
+build/
+Pods/
+DerivedData/
+xcuserdata/
+.cxx/
+.hvigor/
+oh_modules/
+.dart_tool/
+local.properties
+BuildProfile.ets
+*.aar
+*.har
+*.apk
+*.ipa
+*.so
+*.jks
+*.keystore

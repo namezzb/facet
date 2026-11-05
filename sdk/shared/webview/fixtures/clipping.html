@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>310 CSS clipping</title>
+<style>
+body{margin:8px;font:11px sans-serif;background:white}main{display:grid;grid-template-columns:repeat(2,155px);gap:8px}.cell{position:relative;height:132px;background:#eee}.label{height:17px}.clipper{margin-left:8px;margin-top:5px;width:90px;height:45px;background:#bdd;overflow:hidden}.target{position:relative;display:block;left:10px;top:70px;width:55px;height:20px;border:0;padding:0;background:#fd4;color:black;font:10px sans-serif}
+#x .clipper{overflow-x:clip;overflow-y:visible}#y .clipper{overflow-x:visible;overflow-y:clip}#auto .clipper{overflow:auto}
+#absolute .target{position:absolute;left:18px;top:92px}#contained .clipper{position:relative}#contained .target{position:absolute}
+#branch .branch{position:absolute;left:18px;top:92px}#branch .target{position:static}
+#fixed .target{position:fixed}#fixed-bound .clipper{transform:translate(0,0)}#fixed-bound .target{position:fixed}
+#dialog{position:fixed;width:55px;height:20px;padding:0;border:0;margin:0;background:#fd4;color:black;font:10px sans-serif}#dialog::backdrop{background:transparent;pointer-events:none}
+</style></head><body><main>
+<div class="cell" id="x"><div class="label">x clip / y visible</div><div class="clipper"><button class="target" id="target-x">x visible</button></div></div>
+<div class="cell" id="y"><div class="label">y clip</div><div class="clipper"><button class="target" id="target-y">y hidden</button></div></div>
+<div class="cell" id="both"><div class="label">both clip</div><div class="clipper"><button class="target" id="target-both">hidden</button></div></div>
+<div class="cell" id="auto"><div class="label">auto clip</div><div class="clipper"><button class="target" id="target-auto">hidden</button></div></div>
+<div class="cell" id="absolute"><div class="label">absolute escape</div><div class="clipper"><button class="target" id="target-absolute">escape</button></div></div>
+<div class="cell" id="contained"><div class="label">absolute contained</div><div class="clipper"><button class="target" id="target-contained">hidden</button></div></div>
+<div class="cell" id="branch"><div class="label">absolute branch</div><div class="clipper"><div class="branch"><button class="target" id="target-branch">escape</button></div></div></div>
+<div class="cell" id="fixed"><div class="label">fixed escape</div><div class="clipper"><button class="target" id="target-fixed">escape</button></div></div>
+<div class="cell" id="fixed-bound"><div class="label">fixed containing block</div><div class="clipper"><button class="target" id="target-fixed-bound">hidden</button></div></div>
+<div class="cell" id="modal"><div class="label">top layer <button id="open-dialog" style="font:9px sans-serif;padding:0">open</button></div><div class="clipper"><dialog id="dialog" onclick="this.close()">dialog</dialog></div></div>
+</main><script>
+var fixed=document.getElementById('fixed').getBoundingClientRect();Object.assign(document.getElementById('target-fixed').style,{left:(fixed.left+18)+'px',top:(fixed.top+92)+'px'});
+document.querySelectorAll('button.target').forEach(function(b){b.onclick=function(){b.textContent='clicked'}});
+document.getElementById('open-dialog').onclick=function(){var cell=document.getElementById('modal').getBoundingClientRect(),d=document.getElementById('dialog');d.parentElement.style.opacity='0';d.style.left=(cell.left+18)+'px';d.style.top=(cell.top+92)+'px';d.showModal();};
+</script></body></html>

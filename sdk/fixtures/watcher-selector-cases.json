@@ -1,0 +1,491 @@
+{
+  "$comment": [
+    "188 §7.1 — 弹窗 watcher selector 的跨端 golden 用例。",
+    "四个求值器（DeviceKit runner Swift / iOS SDK / Android SDK / server TS）各跑一遍，",
+    "结果必须逐例一致。这是防止四端语义漂移的唯一手段，先于实现落地。",
+    "",
+    "node 字段是四端归一化后的最小投影：",
+    "  testId  → iOS accessibilityIdentifier / Android viewIdResourceName",
+    "  a11yName→ iOS accessibilityLabel      / Android contentDescription",
+    "  label   → 可见标签文案",
+    "  text    → 可见正文文案",
+    "  type    → 归一化控件类型（小写）",
+    "expect.matched 为命中节点的 id 列表（按语义树前序）；expect.error 为期望错误码。"
+  ],
+  "version": 1,
+  "trees": {
+    "permissionAlert": {
+      "id": "root",
+      "type": "alert",
+      "label": "允许“Safari浏览器”使用你的位置？",
+      "children": [
+        {
+          "id": "b-once",
+          "type": "button",
+          "label": "允许一次"
+        },
+        {
+          "id": "b-while",
+          "type": "button",
+          "label": "使用App时允许"
+        },
+        {
+          "id": "b-deny",
+          "type": "button",
+          "label": "不允许"
+        }
+      ]
+    },
+    "customOverlay": {
+      "id": "root",
+      "type": "other",
+      "testId": "popup-custom-confirm",
+      "children": [
+        {
+          "id": "title",
+          "type": "statictext",
+          "text": "确认要离开吗？"
+        },
+        {
+          "id": "ok",
+          "type": "button",
+          "testId": "popup-confirm-ok",
+          "label": "确定",
+          "a11yName": "确定离开"
+        },
+        {
+          "id": "cancel",
+          "type": "button",
+          "testId": "popup-confirm-cancel",
+          "label": "取消"
+        }
+      ]
+    },
+    "dangerousOverlay": {
+      "id": "root",
+      "type": "other",
+      "testId": "popup-pay",
+      "children": [
+        {
+          "id": "pay",
+          "type": "button",
+          "testId": "popup-pay-confirm",
+          "label": "确认支付"
+        },
+        {
+          "id": "close1",
+          "type": "button",
+          "label": "关闭"
+        },
+        {
+          "id": "close2",
+          "type": "button",
+          "label": "关闭"
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "match by label finds the allow button",
+      "tree": "permissionAlert",
+      "selector": {
+        "op": "match",
+        "by": "label",
+        "value": "允许一次"
+      },
+      "expect": {
+        "matched": [
+          "b-once"
+        ]
+      }
+    },
+    {
+      "name": "match by testId is exact and does not fall back to label",
+      "tree": "customOverlay",
+      "selector": {
+        "op": "match",
+        "by": "testId",
+        "value": "popup-confirm-ok"
+      },
+      "expect": {
+        "matched": [
+          "ok"
+        ]
+      }
+    },
+    {
+      "name": "match by accessibilityName uses a11yName, not label",
+      "tree": "customOverlay",
+      "selector": {
+        "op": "match",
+        "by": "accessibilityName",
+        "value": "确定离开"
+      },
+      "expect": {
+        "matched": [
+          "ok"
+        ]
+      }
+    },
+    {
+      "name": "match by type returns all buttons in pre-order",
+      "tree": "permissionAlert",
+      "selector": {
+        "op": "match",
+        "by": "type",
+        "value": "button"
+      },
+      "expect": {
+        "matched": [
+          "b-once",
+          "b-while",
+          "b-deny"
+        ]
+      }
+    },
+    {
+      "name": "contains text pattern",
+      "tree": "customOverlay",
+      "selector": {
+        "op": "match",
+        "by": "text",
+        "value": {
+          "kind": "string",
+          "value": "离开",
+          "exact": false
+        }
+      },
+      "expect": {
+        "matched": [
+          "title"
+        ]
+      }
+    },
+    {
+      "name": "exact string does not match a substring",
+      "tree": "customOverlay",
+      "selector": {
+        "op": "match",
+        "by": "text",
+        "value": {
+          "kind": "string",
+          "value": "离开",
+          "exact": true
+        }
+      },
+      "expect": {
+        "matched": []
+      }
+    },
+    {
+      "name": "regex matches across node types (title and button both start with 允许)",
+      "tree": "permissionAlert",
+      "selector": {
+        "op": "match",
+        "by": "label",
+        "value": {
+          "kind": "regex",
+          "source": "^允许",
+          "flags": ""
+        }
+      },
+      "expect": {
+        "matched": [
+          "root",
+          "b-once"
+        ]
+      }
+    },
+    {
+      "name": "and narrows to the intersection",
+      "tree": "customOverlay",
+      "selector": {
+        "op": "and",
+        "items": [
+          {
+            "op": "match",
+            "by": "type",
+            "value": "button"
+          },
+          {
+            "op": "match",
+            "by": "label",
+            "value": "取消"
+          }
+        ]
+      },
+      "expect": {
+        "matched": [
+          "cancel"
+        ]
+      }
+    },
+    {
+      "name": "or unions in pre-order without duplicates",
+      "tree": "permissionAlert",
+      "selector": {
+        "op": "or",
+        "items": [
+          {
+            "op": "match",
+            "by": "label",
+            "value": "不允许"
+          },
+          {
+            "op": "match",
+            "by": "label",
+            "value": "允许一次"
+          }
+        ]
+      },
+      "expect": {
+        "matched": [
+          "b-once",
+          "b-deny"
+        ]
+      }
+    },
+    {
+      "name": "descendant scopes the child to the parent subtree",
+      "tree": "customOverlay",
+      "selector": {
+        "op": "descendant",
+        "parent": {
+          "op": "match",
+          "by": "testId",
+          "value": "popup-custom-confirm"
+        },
+        "child": {
+          "op": "match",
+          "by": "label",
+          "value": "确定"
+        }
+      },
+      "expect": {
+        "matched": [
+          "ok"
+        ]
+      }
+    },
+    {
+      "name": "index picks the nth match in pre-order",
+      "tree": "dangerousOverlay",
+      "selector": {
+        "op": "index",
+        "base": {
+          "op": "match",
+          "by": "label",
+          "value": "关闭"
+        },
+        "index": 1
+      },
+      "expect": {
+        "matched": [
+          "close2"
+        ]
+      }
+    },
+    {
+      "name": "index out of range yields nothing rather than clamping",
+      "tree": "dangerousOverlay",
+      "selector": {
+        "op": "index",
+        "base": {
+          "op": "match",
+          "by": "label",
+          "value": "关闭"
+        },
+        "index": 9
+      },
+      "expect": {
+        "matched": []
+      }
+    },
+    {
+      "name": "unsupported op is rejected, not silently ignored",
+      "tree": "customOverlay",
+      "selector": {
+        "op": "pick",
+        "base": {
+          "op": "match",
+          "by": "type",
+          "value": "button"
+        },
+        "strategy": "first"
+      },
+      "expect": {
+        "error": "E_SELECTOR_UNSUPPORTED_IN_WATCHER"
+      }
+    },
+    {
+      "name": "unsupported match.by is rejected",
+      "tree": "customOverlay",
+      "selector": {
+        "op": "match",
+        "by": "role",
+        "value": "button"
+      },
+      "expect": {
+        "error": "E_SELECTOR_UNSUPPORTED_IN_WATCHER"
+      }
+    },
+    {
+      "name": "missing attribute never matches empty string",
+      "tree": "permissionAlert",
+      "selector": {
+        "op": "match",
+        "by": "testId",
+        "value": ""
+      },
+      "expect": {
+        "matched": []
+      }
+    }
+  ],
+  "ruleCases": [
+    {
+      "name": "a11y-backed rule is accepted",
+      "rule": {
+        "name": "custom-cancel",
+        "priority": 100,
+        "watch": {
+          "op": "match",
+          "by": "testId",
+          "value": "popup-custom-confirm"
+        },
+        "action": {
+          "tap": {
+            "op": "match",
+            "by": "testId",
+            "value": "popup-confirm-cancel"
+          }
+        }
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "text-only rule is rejected unless explicitly allowed",
+      "rule": {
+        "name": "text-only",
+        "watch": {
+          "op": "match",
+          "by": "text",
+          "value": "确认要离开吗？"
+        },
+        "action": {
+          "tap": {
+            "op": "match",
+            "by": "label",
+            "value": "取消"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "error": "E_SELECTOR_TEXT_ONLY_NOT_ALLOWED"
+      }
+    },
+    {
+      "name": "text-only rule passes once the caller accepts the fragility",
+      "rule": {
+        "name": "text-only-ok",
+        "allowTextOnlyMatch": true,
+        "watch": {
+          "op": "match",
+          "by": "text",
+          "value": "确认要离开吗？"
+        },
+        "action": {
+          "tap": {
+            "op": "match",
+            "by": "label",
+            "value": "取消"
+          }
+        }
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "type participates as a non-text dimension",
+      "rule": {
+        "name": "type-and-label",
+        "watch": {
+          "op": "and",
+          "items": [
+            {
+              "op": "match",
+              "by": "type",
+              "value": "alert"
+            },
+            {
+              "op": "match",
+              "by": "label",
+              "value": "允许一次"
+            }
+          ]
+        },
+        "action": {
+          "tap": {
+            "op": "match",
+            "by": "label",
+            "value": "允许一次"
+          }
+        }
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "name": "rule missing action.tap is rejected",
+      "rule": {
+        "name": "no-action",
+        "watch": {
+          "op": "match",
+          "by": "testId",
+          "value": "x"
+        }
+      },
+      "expect": {
+        "valid": false,
+        "error": "E_WATCHER_RULE_INVALID"
+      }
+    }
+  ],
+  "orderCases": [
+    {
+      "name": "priority desc, then name asc, first match wins",
+      "rules": [
+        {
+          "name": "b-low",
+          "priority": 10
+        },
+        {
+          "name": "a-high",
+          "priority": 90
+        },
+        {
+          "name": "c-high",
+          "priority": 90
+        },
+        {
+          "name": "d-disabled",
+          "priority": 999,
+          "enabled": false
+        }
+      ],
+      "expect": {
+        "order": [
+          "a-high",
+          "c-high",
+          "b-low"
+        ]
+      }
+    }
+  ]
+}

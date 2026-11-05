@@ -1,0 +1,208 @@
+{
+  "source": "Benchmarks/snapshot-occlusion/results/2026-09-10/harmony-native-evidence-evaluation-2026-09-10.json",
+  "sourceSha256": "0e05f779d683140ab9dae36047d8498c54818e6a2727d9ce3953671d3c49d43e",
+  "description": "HarmonyOS 6.0.1.112 Demo attributes consumed by ArkuiPaintEvidence; excludes benchmark timings, windows, screenshots and unrelated inspector properties.",
+  "base": {
+    "backgroundImage": "NONE",
+    "backdropBlur": 0,
+    "foregroundEffect": {
+      "radius": "0.000000"
+    },
+    "grayscale": 0,
+    "brightness": 1,
+    "saturate": 1,
+    "contrast": 1,
+    "sepia": 0,
+    "hueRotate": 0,
+    "colorBlend": "",
+    "dynamicDimming": 1,
+    "sweepGradient": {},
+    "radialGradient": {},
+    "mask": {},
+    "backgroundEffect": {
+      "options": {
+        "radius": 0,
+        "saturation": 1,
+        "brightness": 1,
+        "color": "#00000000",
+        "adaptiveColor": "AdaptiveColor.Default",
+        "policy": "BlurStyleActivePolicy.ALWAYS_ACTIVE",
+        "type": "WITHIN_WINDOW",
+        "inactiveColor": "#00000000",
+        "blurOption": "[0,0]"
+      }
+    },
+    "transform": {},
+    "lightUpEffect": 0,
+    "sphericalEffect": 0,
+    "pixelStretchEffect": {
+      "left": "0.00px",
+      "right": "0.00px",
+      "top": "0.00px",
+      "bottom": "0.00px"
+    },
+    "renderFit": "RenderFit.TOP_LEFT",
+    "useEffect": "false",
+    "isRenderDirtyMarked": false,
+    "hasPendingRequest": false,
+    "backgroundBlurStyle": {
+      "value": "BlurStyle.NONE",
+      "options": {
+        "colorMode": "ThemeColorMode.System",
+        "adaptiveColor": "AdaptiveColor.Default",
+        "policy": "BlurStyleActivePolicy.ALWAYS_ACTIVE",
+        "type": "BlurType.WITHIN_WINDOW",
+        "inactiveColor": "#00000000",
+        "scale": 1
+      }
+    },
+    "opacity": 1
+  },
+  "samples": {
+    "unset": {
+      "borderRadius": {
+        "topLeft": "0.00vp",
+        "topRight": "0.00vp",
+        "bottomLeft": "0.00vp",
+        "bottomRight": "0.00vp"
+      },
+      "blur": 0,
+      "blendMode": 0,
+      "linearGradient": {},
+      "rotate": {},
+      "scale": {},
+      "translate": {},
+      "clip": "false",
+      "backgroundColor": "#00000000",
+      "zIndex": 0
+    },
+    "solid": {
+      "borderRadius": {
+        "topLeft": "0.00vp",
+        "topRight": "0.00vp",
+        "bottomLeft": "0.00vp",
+        "bottomRight": "0.00vp"
+      },
+      "blur": 0,
+      "blendMode": 0,
+      "linearGradient": {},
+      "rotate": {},
+      "scale": {},
+      "translate": {},
+      "clip": "false",
+      "backgroundColor": "#FF2864DC",
+      "zIndex": 2
+    },
+    "round": {
+      "borderRadius": "20.00vp",
+      "blur": 0,
+      "blendMode": 0,
+      "linearGradient": {},
+      "rotate": {},
+      "scale": {},
+      "translate": {},
+      "clip": "true",
+      "backgroundColor": "#FF2864DC",
+      "zIndex": 0
+    },
+    "shape": {
+      "borderRadius": {
+        "topLeft": "0.00vp",
+        "topRight": "0.00vp",
+        "bottomLeft": "0.00vp",
+        "bottomRight": "0.00vp"
+      },
+      "blur": 0,
+      "blendMode": 0,
+      "linearGradient": {},
+      "rotate": {},
+      "scale": {},
+      "translate": {},
+      "clip": "{\"shape\":\"Circle\"}",
+      "backgroundColor": "#FF2864DC",
+      "zIndex": 0
+    },
+    "transform": {
+      "borderRadius": {
+        "topLeft": "0.00vp",
+        "topRight": "0.00vp",
+        "bottomLeft": "0.00vp",
+        "bottomRight": "0.00vp"
+      },
+      "blur": 0,
+      "blendMode": 0,
+      "linearGradient": {},
+      "rotate": {
+        "x": "0.000000",
+        "y": "0.000000",
+        "z": "1.000000",
+        "angle": "10.000000",
+        "perspective": "0.000000",
+        "centerX": "50.00%",
+        "centerY": "50.00%"
+      },
+      "scale": {
+        "x": "0.800000",
+        "y": "0.900000",
+        "centerX": "50.00%",
+        "centerY": "50.00%"
+      },
+      "translate": {
+        "x": "8.00vp",
+        "y": "2.00vp",
+        "z": "0.00px"
+      },
+      "clip": "false",
+      "backgroundColor": "#FF2864DC",
+      "zIndex": 0
+    },
+    "effect": {
+      "borderRadius": {
+        "topLeft": "0.00vp",
+        "topRight": "0.00vp",
+        "bottomLeft": "0.00vp",
+        "bottomRight": "0.00vp"
+      },
+      "blur": 2,
+      "blendMode": 25,
+      "linearGradient": {},
+      "rotate": {},
+      "scale": {},
+      "translate": {},
+      "clip": "false",
+      "backgroundColor": "#FF2864DC",
+      "zIndex": 0
+    },
+    "gradient": {
+      "borderRadius": {
+        "topLeft": "0.00vp",
+        "topRight": "0.00vp",
+        "bottomLeft": "0.00vp",
+        "bottomRight": "0.00vp"
+      },
+      "blur": 0,
+      "blendMode": 0,
+      "linearGradient": {
+        "angle": "90.00px",
+        "direction": "GradientDirection.None",
+        "colors": [
+          [
+            "#FF2864DC",
+            "0.000000"
+          ],
+          [
+            "#FF7050D4",
+            "1.000000"
+          ]
+        ],
+        "repeating": "false"
+      },
+      "rotate": {},
+      "scale": {},
+      "translate": {},
+      "clip": "false",
+      "backgroundColor": "#00000000",
+      "zIndex": 0
+    }
+  }
+}

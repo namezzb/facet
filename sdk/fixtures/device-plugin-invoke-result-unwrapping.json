@@ -1,0 +1,24 @@
+[
+  {
+    "name": "prefers data over result",
+    "payload": {
+      "data": { "ok": true },
+      "result": { "ok": false }
+    },
+    "expected": { "ok": true }
+  },
+  {
+    "name": "falls back to result",
+    "payload": {
+      "result": { "status": "done" }
+    },
+    "expected": { "status": "done" }
+  },
+  {
+    "name": "falls back to entire payload",
+    "payload": {
+      "value": 42
+    },
+    "expected": { "value": 42 }
+  }
+]

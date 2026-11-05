@@ -1,0 +1,19 @@
+{
+  "module": {
+    "name": "facetSdk",
+    "type": "har",
+    "deviceTypes": [
+      "default",
+      "phone",
+      "tablet"
+    ],
+    "requestPermissions": [
+      {
+        "name": "ohos.permission.INTERNET"
+      },
+      {
+        "name": "ohos.permission.PRIVACY_WINDOW"
+      }
+    ]
+  }
+}

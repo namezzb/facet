@@ -1,0 +1,130 @@
+apply plugin: 'com.android.library'
+apply plugin: 'kotlin-android'
+
+
+
+group = 'dev.facet'
+version = '1.0.8-SNAPSHOT'
+
+def javaWebSocketGroup = 'org.java-websocket'
+def javaWebSocketArtifact = 'java-websocket'
+def javaWebSocketVersion = '1.3.2'
+
+
+
+android {
+    compileSdkVersion 33
+    if (project.hasProperty('facetPaintInspector')) {
+        externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt' } }
+    }
+
+    // JVM TI 检查库走**预编译入仓**（src/main/jniLibs），构建不需要 NDK/CMake。
+    //
+    // 它只在 debuggable 进程里加载，release 宿主里从头到尾用不上（planning/310 §17.35
+    // 实测 `<profileable>` 也打不开这条路），为它要求每台构建机装一套 NDK 代价不对等——
+    // MTL 的 Android SDK 发布流水线正是因为机器上没有 `ndkVersion` 钉的那版而整条挂掉，
+    // 且配置阶段就炸，连 `./gradlew clean` 都跑不过去。
+    //
+    // cpp 源码与 CMakeLists 仍是唯一事实来源；改了之后跑
+    // `node scripts/build/build-paint-inspector.mjs` 重新生成四个 ABI 并一起提交。
+    defaultConfig {
+        if (project.hasProperty('facetPaintInspector')) {
+            externalNativeBuild { cmake { arguments "-DFACET_JVMTI_HEADER=${System.getProperty('java.home')}/include/jvmti.h" } }
+        }
+        minSdkVersion 21
+        targetSdkVersion 33
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        consumerProguardFiles 'consumer-rules.pro'
+        // 包版本带进运行时：getDeviceInfo 自报，快照元数据据此记下「是哪版 SDK 采的」。
+        // 取值顺序与 MTL 发布脚本给 Maven 定版本的顺序一致（deployVersion → MUPP_VERSION_NAME →
+        // 本文件的 version），不依赖那份外部脚本先把 project.version 改掉。
+        def sdkPackageVersion = System.getProperty('deployVersion') ?: System.getenv('deployVersion') ?:
+            System.getenv('FACET_SDK_VERSION') ?: project.version.toString()
+        buildConfigField 'String', 'SDK_PACKAGE_VERSION', "\"${sdkPackageVersion}\""
+    }
+
+    lintOptions {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+
+    kotlinOptions {
+        freeCompilerArgs = ['-Xopt-in=kotlin.ExperimentalStdlibApi']
+    }
+}
+
+dependencies {
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:${rootProject.ext.has('kotlin_version') ? rootProject.ext.kotlin_version : '1.5.31'}"
+    api "${javaWebSocketGroup}:${javaWebSocketArtifact}:${javaWebSocketVersion}"
+    // @Keep only. CLASS retention, so it never has to be present at runtime, and it is the
+    // one keep mechanism that still works in hosts that drop our consumerProguardFiles.
+    compileOnly 'androidx.annotation:annotation:1.3.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20231013'
+    testImplementation 'org.mockito:mockito-core:4.11.0'
+    androidTestImplementation 'androidx.test:runner:1.4.0'
+    androidTestImplementation 'junit:junit:4.13.2'
+}
+
+def verifyJavaWebSocketDependency = tasks.register('verifyJavaWebSocketDependency') {
+    doLast {
+        def websocketArtifacts = configurations.releaseRuntimeClasspath.resolvedConfiguration.resolvedArtifacts.findAll { artifact ->
+            artifact.moduleVersion.id.group == javaWebSocketGroup &&
+                artifact.name.equalsIgnoreCase(javaWebSocketArtifact)
+        }
+        if (websocketArtifacts.size() != 1) {
+            throw new GradleException("Expected exactly one Java-WebSocket runtime, found: ${websocketArtifacts*.moduleVersion*.id}")
+        }
+
+        def artifact = websocketArtifacts[0]
+        def resolvedId = artifact.moduleVersion.id
+        if (artifact.name != javaWebSocketArtifact || resolvedId.version != javaWebSocketVersion) {
+            throw new GradleException(
+                "Expected ${javaWebSocketGroup}:${javaWebSocketArtifact}:${javaWebSocketVersion}, " +
+                    "resolved ${resolvedId.group}:${artifact.name}:${resolvedId.version}"
+            )
+        }
+    }
+}
+
+/**
+ * 回归护栏。
+ *
+ * 这个 SDK 会被注入到已经 R8 压缩混淆过的宿主 App 里，宿主只保留它自己用得到的成员。
+ * 引用一个宿主碰巧没保留的方法，编译期毫无征兆（-dontwarn 吞掉警告），
+ * 到运行时才炸成 NoSuchMethodError —— coroutines 的 JobKt.Job$default 就是这么让
+ * FacetInitProvider.onCreate 挂掉、整个 App 起不来的。
+ *
+ * 所以 coroutines 一旦重新出现在编译产物里就直接 fail，别等到装机才发现。
+ */
+def verifyNoCoroutinesReferences = tasks.register('verifyNoCoroutinesReferences') {
+    dependsOn 'compileReleaseKotlin'
+    doLast {
+        def classesDir = file("${buildDir}/tmp/kotlin-classes/release")
+        if (!classesDir.exists()) {
+            throw new GradleException("Release classes not found: ${classesDir}")
+        }
+        def offenders = []
+        classesDir.eachFileRecurse { candidate ->
+            if (!candidate.name.endsWith('.class')) {
+                return
+            }
+            // ISO-8859-1 是字节保真的，够用来在常量池里找类名。
+            if (new String(candidate.bytes, 'ISO-8859-1').contains('kotlinx/coroutines')) {
+                offenders << classesDir.toPath().relativize(candidate.toPath()).toString()
+            }
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException(
+                "SDK 不能依赖宿主提供的 kotlinx.coroutines（宿主 R8 会把没用到的成员剃光，" +
+                    "运行时 NoSuchMethodError）。改用 java.util.concurrent。命中:\n  " +
+                    offenders.sort().join("\n  ")
+            )
+        }
+    }
+}
+
+tasks.named('check').configure {
+    dependsOn verifyJavaWebSocketDependency
+    dependsOn verifyNoCoroutinesReferences
+}

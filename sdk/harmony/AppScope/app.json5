@@ -1,0 +1,8 @@
+{
+  "app": {
+    "bundleName": "dev.facet.sdk",
+    "vendor": "facet",
+    "versionCode": 1,
+    "versionName": "0.1.0"
+  }
+}

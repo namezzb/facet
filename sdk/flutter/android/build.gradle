@@ -1,0 +1,99 @@
+apply plugin: 'com.android.library'
+apply plugin: 'kotlin-android'
+
+group = 'com.facet.flutter'
+version = '0.1.1'
+
+def facetSdkProject = rootProject.findProject(':facet-sdk')
+def bundledFacetSdkDir = file("$projectDir/../../../sdk/android")
+def bundledFacetSdkClassesJar = file(
+    "$bundledFacetSdkDir/facet-sdk/build/intermediates/aar_main_jar/release/classes.jar"
+)
+
+android {
+    namespace 'com.facet.flutter'
+    compileSdkVersion 34
+
+    defaultConfig {
+        minSdkVersion 21
+        targetSdkVersion 33
+    }
+
+    lintOptions {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    kotlinOptions {
+        jvmTarget = '11'
+        freeCompilerArgs = ['-Xopt-in=kotlin.ExperimentalStdlibApi']
+    }
+
+    sourceSets {
+        main.java.srcDirs += 'src/main/kotlin'
+    }
+}
+
+if (facetSdkProject == null && !bundledFacetSdkClassesJar.exists()) {
+    throw new GradleException(
+        'facet_flutter needs the native facet-sdk on its compile classpath. ' +
+        'Include :facet-sdk in the host build, or first run ' +
+        '`cd sdk/android && ./gradlew :facet-sdk:bundleReleaseAar` in this repository checkout.'
+    )
+}
+
+dependencies {
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:${rootProject.ext.has('kotlin_version') ? rootProject.ext.kotlin_version : '1.5.31'}"
+    if (facetSdkProject != null) {
+        compileOnly facetSdkProject
+    } else {
+        // Flutter 的 standalone AAR 只包含桥接层；原生 SDK 由宿主 App 提供。
+        // 先构建 classes.jar 只为给 Kotlin 编译器类型信息，compileOnly 不会把 SDK 实现打进 AAR。
+        compileOnly files(bundledFacetSdkClassesJar)
+    }
+}
+
+/** Standalone AAR must only bridge Flutter to the host-provided native SDK. */
+def verifyNoEmbeddedFacetSdk = tasks.register('verifyNoEmbeddedFacetSdk') {
+    dependsOn 'bundleDebugAar', 'bundleReleaseAar'
+    doLast {
+        ['debug', 'release'].each { variant ->
+            def aar = file("$buildDir/outputs/aar/${project.name}-${variant}.aar")
+            if (!aar.exists()) {
+                throw new GradleException("Expected $variant AAR at $aar")
+            }
+            def outer = new java.util.zip.ZipFile(aar)
+            try {
+                def classesEntry = outer.getEntry('classes.jar')
+                if (classesEntry == null) {
+                    throw new GradleException("Expected classes.jar in $aar")
+                }
+                def classes = new java.util.zip.ZipInputStream(outer.getInputStream(classesEntry))
+                try {
+                    def embedded = []
+                    for (def entry = classes.nextEntry; entry != null; entry = classes.nextEntry) {
+                        if (entry.name.startsWith('com/facet/sdk/')) embedded << entry.name
+                    }
+                    if (!embedded.isEmpty()) {
+                        throw new GradleException(
+                            "Standalone $variant AAR embeds facet-sdk classes: ${embedded.take(5)}"
+                        )
+                    }
+                } finally {
+                    classes.close()
+                }
+            } finally {
+                outer.close()
+            }
+        }
+    }
+}
+
+tasks.named('check').configure {
+    dependsOn verifyNoEmbeddedFacetSdk
+}

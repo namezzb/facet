@@ -1,0 +1,25 @@
+name: facet_flutter
+description: Facet Flutter view tree collector plugin
+version: 0.1.1
+
+environment:
+  sdk: ^3.12.2
+  flutter: ">=3.44.4"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  plugin:
+    platforms:
+      ios:
+        pluginClass: FacetFlutterPlugin
+      android:
+        package: com.facet.flutter
+        pluginClass: FacetFlutterPlugin

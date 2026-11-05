@@ -1,0 +1,10 @@
+{
+  "name": "@facet/interface",
+  "version": "1.0.0",
+  "description": "Lightweight Facet contract and facade for HarmonyOS",
+  "main": "Index.ets",
+  "author": "zhigui",
+  "license": "MIT",
+  "dependencies": {},
+  "devDependencies": {}
+}

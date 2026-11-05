@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Viewport scope</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 14px sans-serif; }
+  .card { height: 300px; background: #eef; border: 1px solid #99c; }
+  /* A wrapper with no height of its own whose child is pushed on screen. */
+  #zero-height-wrapper { height: 0; overflow: visible; }
+  #escapes-upward { position: relative; top: 40px; height: 60px; background: #fe9; }
+  /* A box that sits entirely below the fold, with its own subtree. */
+  #below { margin-top: 1600px; height: 400px; background: #efe; }
+  #below-child { height: 120px; background: #cfc; }
+  /* Off screen by its own box, but an absolutely positioned descendant is not. */
+  #off-screen-host { position: relative; margin-top: 200px; height: 50px; background: #fcc; }
+  #escapes-on-screen { position: absolute; top: -1900px; left: 0; width: 80px; height: 40px; background: #f66; }
+</style>
+</head>
+<body>
+  <div id="on-screen" class="card">on screen</div>
+  <div id="zero-height-wrapper"><div id="escapes-upward">child of a zero-height wrapper</div></div>
+  <div id="below"><div id="below-child">below the fold</div></div>
+  <div id="off-screen-host"><div id="escapes-on-screen">escapes upward</div></div>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "@facet/sdk",
+  "version": "1.0.12",
+  "description": "Facet SDK for HarmonyOS",
+  "main": "Index.ets",
+  "author": "zhigui",
+  "license": "MIT",
+  "dependencies": {
+    "@facet/interface": "file:../interface/library"
+  },
+  "devDependencies": {}
+}

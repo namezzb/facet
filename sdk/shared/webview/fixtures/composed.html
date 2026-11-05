@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>310 composed DOM capture</title>
+<style>
+body { margin: 0; font: 16px sans-serif; background: white; }
+h1 { font-size: 18px; margin: 12px; }
+#shadow-host { display: block; margin: 12px; border: 2px solid blue; padding: 8px; }
+iframe { display: block; margin: 12px; width: 280px; height: 110px; border: 4px solid green; }
+#scaled { transform: scale(.8); transform-origin: top left; }
+#rotated { transform: rotate(5deg); }
+#result { margin: 12px; }
+</style>
+<h1>Shadow DOM / slot / iframe</h1>
+<section id="shadow-host"><button id="slotted" slot="action">Slotted action</button></section>
+<iframe id="frame" srcdoc="<!doctype html><style>body{margin:8px}button{width:130px;height:35px}</style><button id='frame-button'>Frame action</button><input id='frame-input' placeholder='Frame input'>"></iframe>
+<iframe id="scaled" srcdoc="<!doctype html><style>body{margin:8px}button{width:130px;height:35px}</style><button id='scaled-button'>Scaled action</button>"></iframe>
+<iframe id="rotated" srcdoc="<!doctype html><button id='unmapped-button'>Unknown transform</button>"></iframe>
+<div style="display:contents" id="contents"><button id="contents-button">Contents action</button></div>
+<p id="result">No action yet</p>
+<script>
+const host=document.getElementById('shadow-host');
+host.attachShadow({mode:'open'}).innerHTML='<style>button{height:36px;margin:4px}</style><button id="shadow-button">Shadow action</button><slot name="action"></slot>';
+function wire(root){root.addEventListener('click',e=>{const el=e.composedPath().find(n=>n.tagName==='BUTTON');if(el)document.getElementById('result').textContent='Received: '+el.id;});}
+wire(document);wire(host.shadowRoot);
+for(const frame of document.querySelectorAll('iframe')) frame.addEventListener('load',()=>wire(frame.contentDocument));
+</script></html>

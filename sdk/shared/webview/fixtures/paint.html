@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>310 CSS paint facts</title>
+<style>
+body { margin: 12px; font: 12px sans-serif; background: white; }
+main { display:grid; grid-template-columns:repeat(2,150px); gap:12px; }
+section { position:relative; height:100px; border:1px solid #ddd; }
+button { position:absolute; left:10px; top:25px; width:65px; height:30px; background:#fd4; border:0; }
+.cover { position:absolute; left:8px; top:20px; width:90px; height:45px; background:rgb(40,90,200); z-index:2; }
+#transparent { background:rgba(40,90,200,.3); }
+#rounded { border-radius:50% 12px 4px 20%; }
+#gradient { background:linear-gradient(90deg,#369,#63c); }
+#masked { clip-path:circle(40%); }
+#clip { overflow:hidden; border-radius:12px; }
+#reordered { display:flex; }
+#early { order:2; position:relative; z-index:auto; }
+#later { order:1; position:relative; z-index:auto; }
+#before::before { content:""; position:absolute; inset:20px; background:blue; }
+#before::after { content:none; }
+#hidden { visibility:hidden; }
+#revealed { visibility:visible; }
+#rotated { transform:rotate(20deg); }
+#fragments { display:inline; background:#ddd; }
+dialog::backdrop { background:rgba(0,0,0,.4); }
+iframe { width:140px; height:90px; border:3px solid green; }
+</style></head><body><h1>310 CSS paint facts</h1><main>
+<section>solid<button id="solid-target">target</button><div id="solid" class="cover"></div></section>
+<section>transparent<button>target</button><div id="transparent" class="cover"></div></section>
+<section>rounded<button>target</button><div id="rounded" class="cover"></div></section>
+<section>gradient<button>target</button><div id="gradient" class="cover"></div></section>
+<section id="clip">clip<div id="masked" class="cover"></div></section>
+<section id="before">pseudo</section>
+<section id="reordered"><button id="early">order 2</button><button id="later">order 1</button></section>
+<section id="hidden"><button id="revealed" onclick="this.textContent='clicked'">visible child</button><button id="hidden-child" style="left:80px">hidden</button><div id="zero-opacity" style="opacity:0"><button id="zero-child" style="visibility:visible;top:65px">zero</button></div></section>
+<section><div id="rotated" class="cover"></div></section>
+<section style="width:85px"><span id="fragments">many inline fragments wrap across narrow lines</span></section>
+<div id="shadow-host"></div>
+<iframe id="nested" srcdoc="<!doctype html><style>html{background:navy}body{margin:7px}</style><button id='inside'>frame</button>"></iframe>
+</main><dialog id="modal">Modal facts<button onclick="this.parentElement.close()">close</button></dialog>
+<script>
+const host=document.getElementById('shadow-host');host.attachShadow({mode:'open'}).innerHTML='<slot></slot><span id="shadow-label">shadow</span>';host.innerHTML='<button id="assigned">assigned</button>';
+</script></body></html>

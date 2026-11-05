@@ -1,0 +1,8 @@
+{
+  "id": "facet.native.ios",
+  "kind": "native-static-plugin",
+  "entry": "Package.swift",
+  "status": "migrated-awaiting-build-and-device-validation",
+  "lifecycle": "App-owned; process hooks require App restart",
+  "coreDependency": false
+}
