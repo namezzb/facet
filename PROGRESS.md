@@ -6,7 +6,7 @@
 
 ## 当前工作
 
-- 独立运行骨架、SDK 直连、iOS 原生观测与离线节点查询已通过实例验收；下一项是证据存储插件。
+- 独立运行骨架、SDK 直连、iOS 原生观测、离线查询和证据存储已通过实例验收；下一项是 CLI/MCP 入口。
 - 原始参考：coowise2 `cf21b70aca77c2fc8b5d1a461fbe3c9cce4e26e4` 上的新运行骨架；不链接旧 Server/Gateway。
 - 先实现 SDK 直连，再观测查询、证据、CLI、设备检查器；每个插件通过实例后再推进下一个。
 
@@ -20,7 +20,7 @@
 | P02 | 观测与查询：快照、身份、树/detail/selector/hit-test、几何/来源/未知值 | 平台部分通过；完整渲染语义待 P11 |
 | P02a | iOS 观测插件：full/minimal、不可变快照、来源/host/坐标、未知事实、内存上限 | 实例通过 |
 | P02b | 查询插件：selector、strict、detail、几何候选、离线快照 | 实例通过；渲染状态条件待 P11 |
-| P03 | 证据存储：快照/文件引用、历史、导入导出、保留策略、离线读取 | 待实现 |
+| P03 | 证据存储：快照/文件引用、历史、导入导出、保留策略、离线读取 | 实例通过 |
 | P04 | CLI/MCP：一致工具契约、结构化输出、诊断、取消 | 待实现 |
 | P05 | Web 检查器：树/截图/选择/属性/关联数据、运行态管理 | 待实现 |
 | P06 | 使用权：claim/release、续租/fence、任务所有权、排队/观众 | 待实现 |
@@ -69,10 +69,18 @@
 - `pnpm exec vitest run test/observe-ios.test.ts`：6 项，验证来源/host 关联、screen-logical 坐标、unknown、扩展字段、schema/预算拒绝、快照副本隔离、容量与字节上限、取消和依赖恢复。
 - `node scripts/smoke-observe.mjs --url ws://127.0.0.1:47300 --app com.coowise.demo.coowise`：真实 Demo full/minimal 各 154 个节点；唯一引用、缓存不可变、依赖恢复换会话均 PASS。
 - 每次捕获重新读取设备信息，共享一次 deadline；不把连接时缓存的屏幕尺寸视为当前尺寸。原始节点属性和 envelope 扩展完整保留，其他平台 schema 明确拒绝。
-- P02 整体仍未完成：查询、完整渲染语义与其余平台分别后续验收。截图通过独立媒体/证据能力接入，当前快照是结构观测。
+- P02 整体仍未完成：完整渲染语义与其余平台分别后续验收。截图通过独立媒体/证据能力接入，当前快照是结构观测。
 
 ### P02b · 离线节点查询
 
 - `pnpm exec vitest run test/query.test.ts`：5 项，覆盖 and/or、descendant、has/hasNot、文本与状态过滤、id→label 级联、线性正则、nth/pick、AST/图结构验证、strict 先于分页、跨快照引用拒绝。
 - `node scripts/smoke-query.mjs --url ws://127.0.0.1:47300 --app com.coowise.demo.coowise`：捕获 154 个真实节点后停用 SDK，查询插件继续完成文字匹配、strict、详情和几何候选读取，PASS。
 - 字符串模式为精确匹配；包含/忽略大小写用 TextPattern。树序按真实父子关系生成，不解析 stablePath。几何候选不等于命中测试，visible/occluded 明确报不可观测；完整绘制/输入语义留待 P11。
+
+### P03 · 证据存储
+
+- 迁移旧仓 `recording/dir-lock.ts`、`plugins/installer/lock.ts`、`shared/zip-async.ts`，保留目录串行、跨进程租约与异步压缩；原子 staging→rename，树和附件独立文件，SHA-256 校验，自包含 ZIP。
+- `pnpm typecheck && pnpm build`；只跑存储的 2 项高风险测试（路径/解压预算/篡改）和受共享校验函数移动影响的 5 项查询测试，均通过。
+- `node scripts/smoke-evidence.mjs --url ws://127.0.0.1:47300 --app com.coowise.demo.coowise`：真实 iOS 154 节点、479367 字节 PNG；停止全部插件后仅启动存储/查询，磁盘回读、离线查询、ZIP 往返、截图哈希、pin/保留策略均 PASS。
+- 标题默认 pin；按字节/数量/年龄显式 prune，保留 pinned 与最新证据，超额如实报告。截图有独立采集时刻，不宣称与树原子同步。新格式不做旧包兼容；走查/分享的自动 pin 在各自插件接入时实现。
+- 按用户最新要求：迁移优先，每插件 typecheck/build + 一次真实实例验证；只新增高风险边界测试，全量测试放到阶段收尾。

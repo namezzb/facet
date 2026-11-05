@@ -1,3 +1,5 @@
+import { indexObservation } from '../../contracts/observation-validation.js';
+export { indexObservation } from '../../contracts/observation-validation.js';
 import { RE2JS } from 're2js';
 import { FacetError } from '../../contracts/errors.js';
 import type { Observation, ObservedNode } from '../../contracts/observation.js';
@@ -30,37 +32,6 @@ function pattern(input: TextPattern): (text: string) => boolean {
   } catch (error) { throw new FacetError('E_SELECTOR_BAD_PATTERN', String(error)); }
 }
 
-/** Validates relations before any selector can traverse an imported snapshot. */
-export function indexObservation(snapshot: Observation): Map<string, ObservedNode> {
-  if (!snapshot || typeof snapshot.id !== 'string' || !Array.isArray(snapshot.nodes) || snapshot.nodes.length > 50000 || !Array.isArray(snapshot.roots)) bad('Invalid snapshot');
-  const nodes = new Map<string, ObservedNode>();
-  for (const node of snapshot.nodes) {
-    if (!node || typeof node.ref !== 'string' || !node.ref.startsWith(`${snapshot.id}/`) || nodes.has(node.ref)
-      || !Array.isArray(node.children) || !object(node.state) || !object(node.attributes)) bad('Invalid or duplicate node');
-    nodes.set(node.ref, node);
-  }
-  const roots = new Set(snapshot.roots);
-  if (roots.size !== snapshot.roots.length || [...roots].some(ref => !nodes.has(ref))) bad('Invalid roots');
-  for (const node of nodes.values()) {
-    if ((node.parent === null) !== roots.has(node.ref)) bad('Root/parent mismatch');
-    if (node.parent !== null && !nodes.get(node.parent)?.children.includes(node.ref)) bad('Missing parent relation');
-    if (new Set(node.children).size !== node.children.length || node.children.some(ref => nodes.get(ref)?.parent !== node.ref)) bad('Invalid child relation');
-    let parent = node.parent;
-    for (let depth = 0; parent !== null; depth++) {
-      if (depth > 128 || !nodes.has(parent) || parent === node.ref) bad('Invalid tree depth or cycle');
-      parent = nodes.get(parent)!.parent;
-    }
-  }
-  const ordered = new Map<string, ObservedNode>();
-  const stack = [...snapshot.roots].reverse();
-  while (stack.length) {
-    const ref = stack.pop()!;
-    const node = nodes.get(ref)!;
-    ordered.set(ref, node);
-    stack.push(...[...node.children].reverse());
-  }
-  return ordered;
-}
 
 function values(node: ObservedNode, by: MatchField): string[] {
   if (by === 'semantic') return ['text', 'label', 'placeholder', 'value', 'testId', 'type'].flatMap(field => values(node, field as MatchField));

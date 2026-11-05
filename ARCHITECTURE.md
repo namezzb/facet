@@ -4,7 +4,7 @@
 
 产品形态是 **Agent / CLI 为主，轻量 Web Inspector 辅助，完整工作台按需加载**。架构是 **最小运行内核 + 统一契约 + 能力插件 + 场景装配**。端侧 SDK 的深度采集仍是核心产品能力，但不因此成为主机运行内核的一部分。
 
-本文是唯一的 Next 架构说明。除第 9 节明确列为“已实现”的内容，其余均为目标设计；功能保留表示迁移范围，不表示已经迁入新骨架。
+本文是唯一的 Facet 架构说明。除第 9 节明确列为“已实现”的内容，其余均为目标设计；功能保留表示迁移范围，不表示已经迁入新骨架。
 
 ## 1. Cordis 是什么，为什么用它
 
@@ -25,7 +25,7 @@
 | Profile，装配方案 | 一次运行选哪些插件、配置及绑定关系 | 本地 Agent、离线走查、远程设备主机 |
 | Bundle，分发包 | 一起交付的插件代码与默认配置 | Android 能力包；一个包可含多个插件 |
 
-**借鉴 DeepSeek Harness 的是组合思想**：模型适配、工具、日志、Agent 循环都可以是插件，由 profile 组合成产品。我们把同一思想用于设备研发工具，领域契约仍由 Coowise 自己定义。[Harness 架构](https://github.com/deepseek-ai/deepseek-harness/blob/8bd073392eef6f54e921a093b95076248eb08cbb/docs/architecture.md)
+**借鉴 DeepSeek Harness 的是组合思想**：模型适配、工具、日志、Agent 循环都可以是插件，由 profile 组合成产品。我们把同一思想用于设备研发工具，领域契约由 Facet 定义。[Harness 架构](https://github.com/deepseek-ai/deepseek-harness/blob/8bd073392eef6f54e921a093b95076248eb08cbb/docs/architecture.md)
 
 选择 Cordis 是为了复用依赖与生命周期机制；Facet 用自己的薄接口包住它，插件面向 Facet 接口开发。当前固定 `cordis@4.0.0-rc.12`，依赖行为由本包测试验证。Harness 使用带本地修改的 vendored Cordis，因此不能直接把它的全部行为保证套到本项目。[Harness 依赖说明](https://github.com/deepseek-ai/deepseek-harness/blob/8bd073392eef6f54e921a093b95076248eb08cbb/vendor/README.md)
 

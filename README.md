@@ -22,3 +22,9 @@ pnpm smoke               # 实际启动实例，验证依赖停用/恢复，再�
 ```bash
 node scripts/smoke-sdk.mjs --url ws://127.0.0.1:47300 --app YOUR_APP_ID
 ```
+
+证据插件实例验证（真实截图与树、离线回读、ZIP 往返）：
+
+```bash
+node scripts/smoke-evidence.mjs --url ws://127.0.0.1:47300 --app YOUR_APP_ID
+```

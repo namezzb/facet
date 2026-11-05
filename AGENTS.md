@@ -2,7 +2,7 @@
 
 - 先读 README.md、ARCHITECTURE.md 和 PROGRESS.md，检查当前分支、HEAD、diff。
 - 全部功能范围见 PROGRESS.md；局部闭环不等于整个项目完成。不得把未验证的能力标记为完成。
-- 每次只推进一个插件：实现 → 最小针对性测试与 typecheck/build → 真实实例 smoke → 更新证据 → commit/push → 下一个插件。
+- 每次只推进一个插件：优先迁移成熟代码 → typecheck/build → 一次真实实例 smoke → 更新证据 → commit/push → 下一个插件。仅新增高风险边界测试，全量回归留到阶段收尾。
 - 真实设备协议使用模拟端测试边界后，仍需真实 SDK / 设备验证；fixture 不冒充真实采集。
 - 内核只管理契约、生命周期、资源、调用边界与诊断。HTTP、SDK、平台工具、存储、权限、Agent 和业务都作为插件。
 - 插件依赖契约，不依赖另一插件的私有实现。禁止引入原 coowise2 Server/Gateway 的运行时依赖。
