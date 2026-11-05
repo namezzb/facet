@@ -205,7 +205,8 @@ Web 的 Panel / overlay 通过可声明的扩展槽位接入，页面选择的�
 | 已实现 | 独立包、Cordis 宿主、服务声明与依赖检查、动态 import、启停与依赖恢复、初始化失败回滚、异步资源清理、旧引用拒绝、状态与有限事件日志 |
 | 已实现 | 两个 profile；示例时钟/消费者；loopback HTTP 和运行态 UI 插件；独立启动、复用、停止，不接旧 Core/Gateway |
 | 已验证 | 迁移前已有 13 项包测试和浏览器验证；新仓逐项验证记录见 PROGRESS.md |
-| 尚未实现 | 真实设备 SDK 接入、领域契约迁移、动作/使用权、媒体/证据工作流、权限与隔离、多作用域、跨进程协议、外部插件分发和其余产品功能 |
+| 已新增 | SDK WebSocket 直连、iOS 原生观测、离线节点查询；真实 Demo 验收与平台范围见 PROGRESS.md |
+| 尚未实现 | 原生 SDK 自身迁移、动作/使用权、媒体/证据工作流、权限与隔离、多作用域、跨进程协议、外部插件分发和其余产品功能 |
 
 代码位置：[`runtime/contracts.ts`](src/runtime/contracts.ts) 定义插件接入面，[`runtime/host.ts`](src/runtime/host.ts) 封装运行机制，[`plugins/`](src/plugins) 放能力，[`profiles.ts`](src/profiles.ts) 做装配，[`main.ts`](src/main.ts) 负责启动。
 

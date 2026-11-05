@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "cordis": "4.0.0-rc.12",
+    "re2js": "2.8.6",
     "ws": "8.18.3"
   },
   "packageManager": "pnpm@10.11.0",
