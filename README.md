@@ -50,6 +50,22 @@ scripts/start.sh --restart   # 复用上次装配与数据目录
 
 首页显示树、截图、节点属性与证据历史；`/runtime` 管理插件。停用 SDK 不影响离线证据读取。首次不传 SDK URL 可启动离线检查器。
 
+离线走查界面（无设备连接，`offline-review` 装配）：
+
+```bash
+scripts/start.sh --profile offline-review --data-dir DIR
+```
+
+页面回读证据并叠加标注 SVG 层：标注模式支持点击/拖拽创建图钉与矩形、绑定几何候选节点、评论与状态流转；人工复核走本机受信入口以 user 身份记录，CLI/MCP 工具仍固定 agent；支持走查包导入导出。
+
+设计 Token catalog 外接（`--design-catalog` 指向目录，`catalog.json` 为默认、`*.catalog.json` 文件名为版本标签）：
+
+```bash
+pnpm facet --design-catalog DIR call facet_design_tokens_catalog --input '{"id":"EVIDENCE_ID"}'
+```
+
+未指定该目录时不装配 catalog provider 与对应工具，离线基础能力不受影响。
+
 使用权由独立插件提供；`--control` 可在设备离线时管理任务：
 
 ```bash

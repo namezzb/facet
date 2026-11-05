@@ -8,8 +8,8 @@
 
 - 骨架、iOS 只读链路、证据、CLI/MCP/Web、本机使用权已有实例证据。新批次已迁动作/分析、四端 SDK、平台工具、媒体/录制回放、日志/诊断、文件、调试与走查；这些新能力待统一验证。
 - 原始参考：coowise2 `cf21b70aca77c2fc8b5d1a461fbe3c9cce4e26e4` 上的新运行骨架；不链接旧 Server/Gateway。
-- 2026-11-05 新会话按交接继续批量迁移：P19 外部 catalog 插件装配已接入（契约、文件 provider、CLI/MCP 工具与 `--design-catalog` 装配）。完整目标尚未完成，下表所有未完成项继续保留。
-- 后续仍按功能域迁入代码、最小检查后提交推送，设备与完整回归统一后置。P19 之后建议推进 P20 消费界面；这是接手建议，不改变 K1、P07–P17、P20–P25、原生和业务适配的剩余范围。
+- 2026-11-05 新会话按交接继续批量迁移：P19 外部 catalog 插件装配已接入（契约、文件 provider、CLI/MCP 工具与 `--design-catalog` 装配）；P20 起步的走查 Web 界面（`offline-review` 装配）已实例通过。完整目标尚未完成，下表所有未完成项继续保留。
+- 后续仍按功能域迁入代码、最小检查后提交推送，设备与完整回归统一后置。P20 剩余界面与 K1、P21–P25、原生拆分和业务适配按账本继续推进。
 
 ## 完整功能范围
 
@@ -36,9 +36,9 @@
 | P15 | 日志文件：三端日志、过滤/轮转/离线 marker、文件传输与 scope | SDK 事件/三端限时日志/文件 scope 与受控传输已接线；持久轮转/marker/远程 upload 待迁，统一验证后置 |
 | P16 | 平台诊断：崩溃、进程、定位、受控 exec、底层工具就绪 | iOS 真机进程/崩溃列表与受控报告读取已接线；定位/exec/其余平台待迁，统一验证后置 |
 | P17 | 调试控制：watcher、系统弹窗、popup shield、设计模式与保护状态租约 | 双端 App watcher/设计模式、iOS popup shield 临时租约已接线；系统弹窗/安全窗口/console 控制待迁，统一验证后置 |
-| P18 | 走查：标注/评论/状态、证据导出、复验关联 | 离线服务/CLI/MCP、形状绑定/测距、评论/状态/复验证据、SVG/完整包导入导出已接线；交互界面、截图合成/裁剪、录制时间锚待接 |
+| P18 | 走查：标注/评论/状态、证据导出、复验关联 | 离线服务/CLI/MCP、形状绑定/测距、评论/状态/复验证据、SVG/完整包导入导出已接线；走查 Web 界面已接（offline-review）；截图合成/裁剪、录制时间锚待接 |
 | P19 | 设计 Token：catalog、匹配/归属、写死值证据、多模式版本、覆盖率 | 算法/工具/文件 catalog provider 与 CLI/MCP `--design-catalog` 装配已接线；消费界面待接（P20） |
-| P20 | 组织界面：多标签/快照、世界画布/泳道、设备墙、移动端布局 | 待实现 |
+| P20 | 组织界面：多标签/快照、世界画布/泳道、设备墙、移动端布局 | 走查界面（offline-review 装配）已接；多标签/画布/泳道、设备墙、移动端布局待迁 |
 | P21 | Agent：AgentChat、ACP/多 Agent、文件与 diff、会话和选择上下文 | 待实现 |
 | P22 | 自动化：locator/断言、Vitest/Playwright fixtures、租约、trace 与报告 | 待实现 |
 | P23 | 插件分发：安装/更新/审批/回滚、懒激活、Panel/overlay、secret/fetch/存储 | 待实现 |
@@ -239,3 +239,11 @@
 - 新工具 `facet_design_tokens_catalog`（CLI/MCP 同目录）：默认/版本/label 选 catalog，axis 请求 › provider context › 无（对全部模式比），响应如实带 `status: ok/noCatalog/invalidCatalog/unknownVersion`、`catalogVersions`、`modeSource`、覆盖率与按根 results；支持 `pairWith` 跨模式配对（要求两快照根数一致）、`status` 过滤与 `summary`。从原 service 迁入 `readReferences`/`readFacts` 形状校验，evaluate 契约扩展 references/facts 收窄输入。
 - 装配：`agentProfile` / `device-inspector` / CLI `--design-catalog DIR` 与 `main --design-catalog`；未指定时不装 provider 与工具，离线基础工具不受影响。
 - 验证：`pnpm typecheck && pnpm build`；`pnpm test` 全量 42 项通过（新增 `test/token-catalog.test.ts` 3 项：默认/label/平台过滤/axis 来源/过滤/summary/mtime 重读、unknownVersion/invalidCatalog/noCatalog 状态、pairWith 根数拒绝与未装配时工具不注册）；CLI 冒烟：`facet tools --design-catalog DIR` 列出该工具、不带参数不出现。未跑设备；消费界面与 annotate/context 的业务 provider 留待 P20 及后续。
+
+### P20 · 走查 Web 界面（起步，实例通过）
+
+- 新增 `offline-review` 装配：离线证据/查询/走查插件加走查页面，Inspector 以 `page: 'review'` 提供页面与 API；无设备连接、无 Gateway 与使用权依赖，与 ARCHITECTURE 的 profile 目标一致。
+- 走查页面（web/review.*）：证据历史回读；截图 + 服务端标注 SVG 层（DOMParser 解析后仅采纳 SVG 节点白名单，不用 innerHTML 直插）；标注模式点击/拖拽创建图钉/矩形，几何候选可绑定为 subject；评论、agent 状态流转（open/fixed-pending-review）、删除、走查包导出导入。截图比例不一致时隐藏覆盖层并提示，不虚构坐标。
+- 人工复核受信入口：Inspector 新增 `POST /api/review-verify`（仅装配 reviews 服务时存在），固定 user 身份、要求关联证据并携带当前 revision；CLI/MCP 工具入口不变，agent 置 verified 仍被 E_REVIEW_ACTOR 拒绝。本机 loopback 同源即当前信任边界，无身份认证。
+- 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 44 项（新增 `test/review-ui.test.ts` 2 项：页面/资产/工具、agent 拒绝、user 复核通过、错误参数与跨源 403、其他装配不暴露该入口）。有头浏览器（Playwright）实例验收：种子证据含 PNG 与既有走查，加载 before 证据显示标注层与列表；创建图钉+矩形标注、绑定 Button 候选、评论（rev 2）、人工复核置 verified 并显示 user 复验记录与证据关联；控制台 0 error/0 warn，验证后已关闭浏览器与服务。修复验证中发现的两处问题：`#draft[hidden]` 被 display:grid 覆盖、复核响应按包装对象解析。
+- 剩余：多标签/世界画布/泳道、设备墙、移动端布局、带认证的人工入口、截图烧录/裁剪、录制时间锚均未实现；自动进位 P20 后续批次。

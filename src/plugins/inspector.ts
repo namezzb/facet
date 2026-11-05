@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { readFile } from 'node:fs/promises';
 import { runtimeControl, type PluginContext } from '../runtime/contracts.js';
 import type { ToolCatalog } from '../contracts/tools.js';
+import type { Reviews } from '../contracts/reviews.js';
 
 export interface InspectorOptions {
   port: number;
@@ -11,8 +12,10 @@ export interface InspectorOptions {
   onStop(): void;
   /** The example route is injected by the profile, not known to the runtime. */
   readExample(): unknown;
-  page?: 'device';
+  page?: 'device' | 'review';
   tools?: ToolCatalog;
+  /** Present only for the trusted human review entry; CLI/MCP stay fixed to the agent actor. */
+  reviewsService?: Reviews;
 }
 
 export function createInspector(options: InspectorOptions): { activate(ctx: PluginContext): Promise<void> } {
@@ -34,12 +37,14 @@ export function createInspector(options: InspectorOptions): { activate(ctx: Plug
         return JSON.parse(text) as unknown;
       };
       const assets: Record<string, [string, string]> = {
-        '/': [options.page === 'device' ? 'device.html' : 'index.html', 'text/html; charset=utf-8'],
+        '/': [options.page === 'device' ? 'device.html' : options.page === 'review' ? 'review.html' : 'index.html', 'text/html; charset=utf-8'],
         '/runtime': ['index.html', 'text/html; charset=utf-8'],
         '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
         '/style.css': ['style.css', 'text/css; charset=utf-8'],
         '/device.js': ['device.js', 'text/javascript; charset=utf-8'],
         '/device.css': ['device.css', 'text/css; charset=utf-8'],
+        '/review.js': ['review.js', 'text/javascript; charset=utf-8'],
+        '/review.css': ['review.css', 'text/css; charset=utf-8'],
       };
       const server = createServer((req, res) => {
         res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -64,6 +69,22 @@ export function createInspector(options: InspectorOptions): { activate(ctx: Plug
               if (!res.destroyed) json(res, 200, result);
             } finally { res.off('close', closed); }
             return;
+          }
+          if (req.method === 'POST' && pathname === '/api/review-verify' && options.reviewsService) {
+            // The local same-origin page is the trusted human entry; the actor is fixed to user here.
+            const input = await body(req) as Record<string, unknown>;
+            const id = typeof input.id === 'string' ? input.id : '';
+            const evidenceId = typeof input.evidenceId === 'string' ? input.evidenceId : '';
+            const note = typeof input.note === 'string' ? input.note.trim() : '';
+            const revision = input.revision;
+            if (!id || !evidenceId || typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1 || note.length > 8192) {
+              return json(res, 400, { error: 'Expected id, evidenceId, revision and optional note' });
+            }
+            const record = await options.reviewsService.change(id, revision, {
+              kind: 'status', status: 'verified',
+              verification: { evidenceId, outcome: 'passed', method: 'user-confirmed', note: note || '人工复核通过（本机走查页面）' },
+            }, 'user');
+            return json(res, 200, record);
           }
           if (req.method === 'POST' && pathname.startsWith('/api/plugins/')) {
             const input = await body(req);

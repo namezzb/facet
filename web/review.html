@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Facet · 走查</title>
+  <link rel="stylesheet" href="/review.css"><script type="module" src="/review.js"></script>
+</head>
+<body>
+  <header><a class="brand" href="/">F<span>Facet <small>Review</small></span></a><span id="target">离线走查 · 读取本地证据</span><button id="annotate" class="primary" title="开启后在截图上点击或拖拽创建标注">标注模式：关</button></header>
+  <div id="error" role="alert" hidden></div>
+  <main>
+    <aside class="history"><div class="section-title"><h2>证据历史</h2><button id="refresh" title="刷新历史">↻</button></div><p class="hint">选择一份证据开始走查</p><div id="history"></div></aside>
+    <section class="stage-panel"><div class="section-title"><h2 id="snapshot-title">画面与标注</h2><button id="export" disabled title="导出当前证据的走查 ZIP 包">导出走查包</button></div><div class="stage"><div id="image-wrap" hidden><img id="screenshot" alt="证据截图"><div id="review-overlay" aria-hidden="true"></div><svg id="draft-overlay" aria-hidden="true"></svg></div><p id="image-empty" class="empty">选择左侧证据查看画面</p></div><p id="capture-info" class="hint">标注使用快照逻辑坐标；几何候选不是可点击性结论。</p><div id="candidates" aria-label="几何候选"></div><form id="draft" hidden><h3>新标注</h3><label>内容<input id="draft-text" required maxlength="8192" placeholder="描述这个问题或建议"></label><label>类型<select id="draft-type"><option value="bug">缺陷</option><option value="change_request">变更建议</option><option value="question">疑问</option><option value="note">备注</option></select></label><div id="draft-bind"></div><div class="row"><button type="submit" class="primary">创建</button><button type="button" id="draft-cancel">取消</button></div></form></section>
+    <section class="review-list-panel"><div class="section-title"><h2>走查列表</h2><span id="count">—</span></div><div id="reviews"><p class="empty">选择证据后列出该证据的走查</p></div><label class="import-row">导入走查包<input id="import" type="file" accept=".zip"></label></section>
+    <aside class="detail-panel"><div class="section-title"><h2>走查详情</h2><span id="revision">—</span></div><div id="detail"><p class="empty">点击一条走查查看详情</p></div></aside>
+  </main>
+  <footer><span id="status">等待证据</span><span>本地直连 · Agent 入口固定 agent · 人工复核走本机受信入口</span></footer>
+</body>
+</html>

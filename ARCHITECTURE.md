@@ -182,7 +182,7 @@ sequenceDiagram
 | `empty` | 空插件集合 | 已实现：检查运行时后退出，无监听 |
 | `inspector` | 时钟示例、依赖消费者、运行态检查器 | 已实现：目前只演示插件机制 |
 | `local-agent` / `offline-agent` | CLI/MCP、观测查询、证据；在线模式增加 SDK | 只读链路与本机使用权已有实例证据；动作及其他能力按账本迁入 |
-| `offline-review` | 文件证据读取、查询、走查 UI | 目标：无设备连接、Gateway 和设备使用权依赖 |
+| `offline-review` | 文件证据读取、查询、走查 UI | 已实现：走查页面实例通过；无设备连接、Gateway 与设备使用权依赖 |
 | `device-inspector` / `workbench` | 设备检查器；按需加媒体、画布、AgentChat、代码工作区 | 已实现 iOS 只读检查器；完整工作台待迁移 |
 | `device-host` / `remote-client` | 前者拥有设备与远程导出；后者使用远程代理 | 目标：共享设备场景才部署远程主机与可选 relay/Hub |
 

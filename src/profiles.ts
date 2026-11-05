@@ -40,6 +40,7 @@ import { debugToolsPlugin } from './plugins/tools/debug.js';
 import { fileToolsPlugin } from './plugins/tools/files.js';
 import { reviewsPlugin } from './plugins/reviews/index.js';
 import { reviewToolsPlugin } from './plugins/tools/reviews.js';
+import { reviews } from './contracts/reviews.js';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
@@ -70,6 +71,20 @@ export function profile(name: string, options: InspectorOptions & { sdkUrl?: str
         load: async () => {
           const { createInspector } = await import('./plugins/inspector.js');
           return { activate: ctx => createInspector({ ...options, page: 'device', tools: ctx.use(toolCatalog) }).activate(ctx) };
+        },
+      },
+    ];
+  }
+  if (name === 'offline-review') {
+    if (!options.directory) throw new Error('offline-review requires an evidence directory');
+    return [
+      ...agentProfile({ ...options, directory: options.directory }),
+      {
+        id: 'builtin.inspector', title: '走查页面', description: '离线走查界面：证据回读、标注、评论与人工复核受信入口。',
+        provides: [], requires: [runtimeControl, toolCatalog, reviews], pinned: true,
+        load: async () => {
+          const { createInspector } = await import('./plugins/inspector.js');
+          return { activate: ctx => createInspector({ ...options, page: 'review', tools: ctx.use(toolCatalog), reviewsService: ctx.use(reviews) }).activate(ctx) };
         },
       },
     ];
