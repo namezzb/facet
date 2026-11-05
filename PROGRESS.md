@@ -26,7 +26,7 @@
 | P05 | Web 检查器：树/截图/选择/属性/关联数据、运行态管理 | 实例通过：iOS，只读基础检查；完整关联语义待 P12 |
 | P06 | 使用权：claim/release、续租/fence、任务所有权、排队/观众 | 实例通过：共享本机目录；执行端 fence 待原生/远程插件 |
 | P07 | 动作：语义定位、重验证、输入/按键/焦点、等待、取消、回执与结果未知 | 迁移中：原生输入已接线，待统一验证 |
-| P08 | 发现与能力：USB/网络/配对、多 App 关联、readiness、健康、doctor | Android/Harmony/Simulator/真机 iOS 清单与 doctor 已接线；配对/SDK 发现等待实现，统一验证后置 |
+| P08 | 发现与能力：USB/网络/配对、多 App 关联、readiness、健康、doctor | Android/Harmony/Simulator/真机 iOS 清单与 doctor 已接线；ADB server ACK 失败当场取证已接入（inventory/doctor 错误详情携带证据）；配对/SDK 发现等待实现，统一验证后置 |
 | P09 | App 生命周期：安装/卸载/启动/停止/列表、包源、校验 | Android/Harmony/Simulator 基础命令和本地制品校验已接线；iOS 真机 go-ios launch/kill/uninstall 与 .ipa 安装已接入（命令级与装配级验证）；App 列表与远程包源待迁，统一验证后置 |
 | P10 | 设备与窗口：唤醒/旋转/重启/折叠/窗口/TV 焦点等平台能力 | Android/Harmony 电源/旋转与 TV 键唤醒/锁屏清理已接线，reboot 已接入（命令级 fixture 验证）；折叠/窗口/其余待迁 |
 | P11 | 视觉与渲染：样式/字体/布局、遮挡/输入/绘制事实、裁剪/取色/测距/diff | 边距/视觉事实/diff 已迁；其余待实现，统一验证后置 |
@@ -280,3 +280,10 @@
 - launch 失败归因迁自原实现：go-ios 原样输出主干常是 deviceprocesscontrolservice 域码，最常见的可修复成因是设备未信任签名证书；措辞保持「疑似」并指向设备侧路径，不冒充结论。与原实现的差异如实记录：未实现 userspace tunnel 自动重建（无该设施），tunnel 类失败直接报错。
 - `facet_ios_usb_exec`：go-ios 无 shell 只读形态，exec 一律要求 task 与 lease；argv 校验与 resolvedArgv 审计同三平台。target 工具不重复注册（诊断插件已以同名提供同一 authorityTarget 语义）。
 - 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 55 项（新增 2 项：.ipa 暂存/哈希/制品拒绝；--platform-tools+--control 装配下 ios-usb 工具注册与 schema 含 ios-usb，激活不触碰设备）。无真机实例；远程包源与真机 App 列表待迁。
+
+### P08 · ADB server ACK 失败当场取证
+
+- 从原 gateway adb-server-diagnostics 迁入：adb server "didn't ACK" 失败的那一刻取走证据——客户端自报 `Full server startup log:` 的尾部（8 KiB 有界；它在系统 tmpdir、事后必被清）、5037 监听者（lsof）、本客户端版本（与监听者对质）。只添证据、不改行为、不做恢复；取证自身全部吞异常带超时，失败只缺项。
+- 接线：Android inventory 失败把证据挂进 FacetError details（`adbServerAck`），失败 code/message 保持原样；doctor 失败经 `PlatformDoctor.evidence` 返回（契约新增可选字段）。与原实现的差异如实记录：lsof 失败（无输出或非 0）一律降级为空数组，Facet 受限执行器不保留失败时的部分输出。
+- 空日志文件是线索（server 连一行都没写就死了）记为 `(empty)`；没自报路径与读不到互斥区分。
+- 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 59 项（新增 4 项：路径提取、lsof 解析、取证永不抛与降级语义、有界尾部读取）。真实 ACK 失败场景未复现实例；配对与 SDK 发现仍待迁。

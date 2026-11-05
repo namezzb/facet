@@ -1,6 +1,7 @@
 import { platformDiscovery, type PlatformKind, type PlatformDevice, type PlatformDoctor } from '../../contracts/platform.js';
 import type { ReadOptions } from '../../contracts/sdk.js';
 import { FacetError } from '../../contracts/errors.js';
+import type { PlatformExec } from '../../adapters/platform/process.js';
 import type { PluginDefinition } from '../../runtime/contracts.js';
 
 /** Three independently selectable providers; activation does not spawn daemons or poll devices. */
@@ -9,9 +10,9 @@ export function platformPlugin(platform: PlatformKind): PluginDefinition {
     id: `builtin.platform-${platform}`, title: `${platform} 设备发现`, description: '按次查询平台清单和工具诊断；不抢占设备，不自动修复 daemon。',
     provides: [platformDiscovery[platform]], requires: [],
     load: async () => {
-      const [{ PlatformProcesses }, adb, hdc, simctl, goios] = await Promise.all([
+      const [{ PlatformProcesses }, adb, hdc, simctl, goios, ackDiag] = await Promise.all([
         import('../../adapters/platform/process.js'), import('../../adapters/platform/adb.js'), import('../../adapters/platform/hdc.js'), import('../../adapters/platform/simctl.js'),
-        import('../../adapters/platform/go-ios.js'),
+        import('../../adapters/platform/go-ios.js'), import('../../adapters/platform/adb-server-diagnostics.js'),
       ]);
       return { activate(ctx) {
         const processes = new PlatformProcesses(ctx.signal);
@@ -22,6 +23,12 @@ export function platformPlugin(platform: PlatformKind): PluginDefinition {
           const signal = AbortSignal.any([ctx.signal, AbortSignal.timeout(timeout), ...(options.signal ? [options.signal] : [])]);
           signal.throwIfAborted();
           return { signal, execute: processes.executor(signal) };
+        };
+        // adb server ACK 失败的当场取证：只添证据、吞自身异常，不改失败语义。
+        const androidAckEvidence = async (error: unknown, execute: PlatformExec) => {
+          try {
+            return await ackDiag.collectAdbServerAckDiagnostics(String((error as Error)?.message ?? error), ackDiag.createAdbServerDiagnosticsDeps(await adb.findAdbBinary(), execute));
+          } catch { return null; }
         };
         ctx.provide(platformDiscovery[platform], {
           async inventory(options) {
@@ -49,6 +56,12 @@ export function platformPlugin(platform: PlatformKind): PluginDefinition {
               }
             } catch (error) {
               signal.throwIfAborted();
+              if (platform === 'android') {
+                // 取证本身可能失败（吞掉）；失败语义保持原样，只把证据挂进 details。
+                const diagnostics = await androidAckEvidence(error, execute);
+                const e = error as { code?: string; message?: string };
+                throw new FacetError(typeof e.code === 'string' ? e.code : 'E_PLATFORM_INVENTORY', e.message ?? String(error), diagnostics ? { adbServerAck: diagnostics } : {});
+              }
               throw error;
             }
             signal.throwIfAborted();
@@ -67,7 +80,8 @@ export function platformPlugin(platform: PlatformKind): PluginDefinition {
             } catch (error) {
               signal.throwIfAborted();
               const e = error as { code?: string; message?: string };
-              return { platform, state: 'unavailable', error: { code: e.code ?? 'E_PLATFORM_UNAVAILABLE', message: e.message ?? String(error) } };
+              const evidence = platform === 'android' ? ((await androidAckEvidence(error, execute)) ?? undefined) : undefined;
+              return { platform, state: 'unavailable', error: { code: e.code ?? 'E_PLATFORM_UNAVAILABLE', message: e.message ?? String(error) }, ...(evidence ? { evidence: { adbServerAck: evidence } } : {}) };
             }
           },
         });

@@ -23,6 +23,8 @@ export interface PlatformDoctor {
   executable?: string;
   version?: string;
   error?: { code: string; message: string };
+  /** Failure-scene evidence captured at the moment of failure (e.g. adb server ACK diagnostics); bounded, read-only. */
+  evidence?: Record<string, unknown>;
 }
 export interface PlatformDiscovery {
   inventory(options?: ReadOptions): Promise<PlatformInventory>;
