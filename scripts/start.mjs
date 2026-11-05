@@ -12,7 +12,7 @@ const run = join(root, '.run');
 const statePath = join(run, 'facet.json');
 const logPath = join(run, 'facet.log');
 const lockPath = join(run, 'facet.lock');
-const { values } = parseArgs({ options: { status:{type:'boolean'}, stop:{type:'boolean'}, restart:{type:'boolean'}, port:{type:'string'}, profile:{type:'string'}, 'sdk-url':{type:'string'}, 'data-dir':{type:'string'}, app:{type:'string'} } });
+const { values } = parseArgs({ options: { status:{type:'boolean'}, stop:{type:'boolean'}, restart:{type:'boolean'}, port:{type:'string'}, profile:{type:'string'}, 'sdk-url':{type:'string'}, 'data-dir':{type:'string'}, app:{type:'string'}, 'authority-dir':{type:'string'} } });
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const read = async () => { try { return JSON.parse(await readFile(statePath,'utf8')); } catch { return null; } };
 async function alive(state) {
@@ -70,7 +70,7 @@ if (values.status) {
     if (values.stop) { await stop(state); console.log('Facet: stopped'); }
     else {
       const launch = { ...(state?.launch ?? { port: '49191', profile: 'inspector' }) };
-      for (const key of ['port', 'profile', 'sdk-url', 'data-dir', 'app']) if (values[key] !== undefined) launch[key] = values[key];
+      for (const key of ['port', 'profile', 'sdk-url', 'data-dir', 'app', 'authority-dir']) if (values[key] !== undefined) launch[key] = values[key];
       const hash = await fingerprint();
       const running = await alive(state);
       if (running && !values.restart && state.hash===hash && JSON.stringify(state.launch) === JSON.stringify(launch)) {

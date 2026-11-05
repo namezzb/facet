@@ -1,4 +1,5 @@
 import { FacetError } from '../../contracts/errors.js';
+import { authorityTarget } from '../../contracts/authority.js';
 import { evidence } from '../../contracts/evidence.js';
 import { observations } from '../../contracts/observation.js';
 import { query, type Selector } from '../../contracts/query.js';
@@ -51,7 +52,7 @@ export function liveToolsPlugin(options: { expectedApp?: string } = {}): PluginD
         return state;
       };
       catalog.register([
-        tool('facet_target', '读取已连接 SDK 的身份和连接状态。', {}, [], checkTarget),
+        tool('facet_target', '读取已连接 SDK 的身份、连接状态与物理目标使用权 key。', {}, [], () => { const state = checkTarget(); return { ...state, authorityTarget: authorityTarget(state.identity) }; }),
         tool('facet_capture', '捕获 full/minimal 树并保存证据，默认附带独立时刻的截图；返回可离线查询的证据 ID。', {
           mode: { enum: ['full', 'minimal'] }, screenshot: boolean, title: { type: 'string', maxLength: 1024 }, pinned: boolean,
         }, [], async (a, signal) => {

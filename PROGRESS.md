@@ -6,7 +6,7 @@
 
 ## 当前工作
 
-- 独立运行骨架、SDK 直连、iOS 原生观测、离线查询和证据存储已通过实例验收；CLI/MCP 与真实设备 Web 检查器已通过实例；下一项是使用权与受控动作。
+- 独立运行骨架、SDK 直连、iOS 原生观测、离线查询和证据存储已通过实例验收；CLI/MCP 与真实设备 Web 检查器已通过实例；本机使用权已通过跨进程实例；下一项是受控动作。
 - 原始参考：coowise2 `cf21b70aca77c2fc8b5d1a461fbe3c9cce4e26e4` 上的新运行骨架；不链接旧 Server/Gateway。
 - 先实现 SDK 直连，再观测查询、证据、CLI、设备检查器；每个插件通过实例后再推进下一个。
 
@@ -23,7 +23,7 @@
 | P03 | 证据存储：快照/文件引用、历史、导入导出、保留策略、离线读取 | 实例通过 |
 | P04 | CLI/MCP：一致工具契约、结构化输出、诊断、取消 | 实例通过：当前已迁能力 |
 | P05 | Web 检查器：树/截图/选择/属性/关联数据、运行态管理 | 实例通过：iOS，只读基础检查；完整关联语义待 P12 |
-| P06 | 使用权：claim/release、续租/fence、任务所有权、排队/观众 | 待实现 |
+| P06 | 使用权：claim/release、续租/fence、任务所有权、排队/观众 | 实例通过：共享本机目录；执行端 fence 待原生/远程插件 |
 | P07 | 动作：语义定位、重验证、输入/按键/焦点、等待、取消、回执与结果未知 | 待实现 |
 | P08 | 发现与能力：USB/网络/配对、多 App 关联、readiness、健康、doctor | 待实现 |
 | P09 | App 生命周期：安装/卸载/启动/停止/列表、包源、校验 | 待实现 |
@@ -99,3 +99,11 @@
 - 截图按真实比例缩放；比例不符时禁止叠加。截图点击展示几何候选，完整遮挡/输入命中属于 P11；原始关联数据保留并可展开，语义解析属于 P12。窄窗口布局已实际查看；多设备工作台留待 P20。
 - 启动脚本保存并复用 profile、SDK URL 与数据目录；`--restart` 不会回到示例装配。服务已启动于 `http://127.0.0.1:49191`，独立数据目录 `.run/cli-evidence`。
 - 只读链路阶段收尾：一次全量 34 项测试与真实子进程运行态 smoke 通过。未逐插件反复运行全量测试。
+
+### P06 · 本机使用权
+
+- 迁移旧仓 LeaseStore / LeaseAllocator 的租约与 FIFO 算法，接入已迁入的跨进程目录锁；机器级 ledger 原子持久化，任务 token 只存 SHA-256，默认 `~/.facet/control`，独立于工作区证据目录。不同 App 共用物理设备 authorityTarget。
+- 提供任务创建/续期/关闭、claim/续租/release、排队领取/取消、观众 TTL 和不含凭据的状态。相同标签不是相同身份；renew/release 必须携带准确 fence 与任务 token。卸载只排空本插件事务，任务由显式 close 或 TTL 结束，支持短生命周期 CLI。
+- `pnpm typecheck && pnpm build`；2 项高风险测试通过（身份/持久 fence/任务清理；取消过期旧 ticket 不能释放同 owner 的新 fence）。
+- `node scripts/smoke-authority.mjs --url ws://127.0.0.1:47300 --app com.coowise.demo.coowise`：12 个独立 CLI 子进程共享 ledger，真实 SDK 读取通过 guard 派发，跨进程冲突/续租/FIFO/观众/旧 fence 拒绝/TTL/任务关闭均 PASS。
+- 保证范围为同一机器、同一 authority directory 的调用方；SDK 尚无远端 fence 校验，其他主机或绕过 Facet 的客户端不受此锁约束。`--control` 在设备离线时仍能管理任务；离线证据 profile 不需要装此插件。受控写入接线属于 P07。

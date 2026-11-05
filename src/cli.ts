@@ -18,6 +18,7 @@ try {
     'sdk-url': { type: 'string' }, app: { type: 'string' }, 'data-dir': { type: 'string' },
     input: { type: 'string', default: '{}' }, timeout: { type: 'string', default: '30000' },
     pretty: { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h' },
+    control: { type: 'boolean', default: false }, 'authority-dir': { type: 'string' },
   } });
   const command = positionals[0] ?? 'help';
   const output = (data: unknown) => process.stdout.write(`${JSON.stringify(data, null, values.pretty ? 2 : undefined)}\n`);
@@ -29,6 +30,7 @@ try {
   facet call TOOL --input '{…}'         Call the same tool used by MCP
   facet mcp [--sdk-url ws://…]          MCP stdio server
 Options: --data-dir DIR  --app EXPECTED_APP  --timeout MS  --pretty
+         --control (task/lease tools without SDK)  --authority-dir DIR
 Without --sdk-url, only offline evidence/query/runtime plugins load.
 Evidence defaults to ~/.facet/evidence. Tools report platform limits explicitly.`);
   } else {
@@ -39,6 +41,7 @@ Evidence defaults to ~/.facet/evidence. Tools report platform limits explicitly.
     const definitions = agentProfile({
       directory: resolve(values['data-dir'] ?? resolve(homedir(), '.facet/evidence')),
       ...(values['sdk-url'] ? { sdkUrl: values['sdk-url'] } : {}), ...(values.app ? { expectedApp: values.app } : {}),
+      control: values.control, ...(values['authority-dir'] ? { authorityDirectory: resolve(values['authority-dir']) } : {}),
     });
     if (command === 'mcp') definitions.push(mcpPlugin({ onClose: () => { void stop().catch(error => console.error(String(error))); } }));
     runtime = new Runtime(values['sdk-url'] ? 'local-agent' : 'offline-agent', definitions);

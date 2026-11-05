@@ -49,3 +49,12 @@ scripts/start.sh --restart   # 复用上次装配与数据目录
 ```
 
 首页显示树、截图、节点属性与证据历史；`/runtime` 管理插件。停用 SDK 不影响离线证据读取。首次不传 SDK URL 可启动离线检查器。
+
+使用权由独立插件提供；`--control` 可在设备离线时管理任务：
+
+```bash
+pnpm facet --control call facet_task_create --input '{"label":"my-task"}'
+pnpm facet --control tools
+```
+
+创建任务返回私密 `proof`；claim/renew/release 携带该 proof 和授予的 lease。结束时调用 `facet_task_close`，否则按 TTL 回收。默认机器级目录 `~/.facet/control`；只有使用同一目录的 Facet 进程互斥，原生 SDK / 远端 fence 仍待迁移。
