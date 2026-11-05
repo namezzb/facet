@@ -2,7 +2,8 @@ import { toolCatalog, type ToolResult, type ToolSpec } from '../../contracts/too
 import type { PluginDefinition, ServiceRef } from '../../runtime/contracts.js';
 
 export interface CommandLine {
-  tools(): ToolSpec[];
+  /** Local catalogs return synchronously; remote-forwarding clients may return a promise. */
+  tools(): ToolSpec[] | Promise<ToolSpec[]>;
   call(name: string, input: Record<string, unknown>, options?: { signal?: AbortSignal; timeoutMs?: number }): Promise<ToolResult>;
 }
 export const commandLine: ServiceRef<CommandLine> = { name: 'facet.cli' };

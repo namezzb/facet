@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { Runtime } from './runtime/host.js';
 import { agentProfile } from './profiles.js';
 import { commandLine } from './plugins/cli/index.js';
+import { remoteClientPlugin } from './plugins/remote-client/index.js';
 import { mcpPlugin } from './plugins/mcp/index.js';
 
 const abort = new AbortController();
@@ -20,6 +21,7 @@ try {
     pretty: { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h' },
     control: { type: 'boolean', default: false }, 'authority-dir': { type: 'string' },
     'platform-tools': { type: 'boolean', default: false }, 'design-catalog': { type: 'string' }, 'plugin-dir': { type: 'string' },
+    'remote-url': { type: 'string' },
   } });
   const command = positionals[0] ?? 'help';
   const output = (data: unknown) => process.stdout.write(`${JSON.stringify(data, null, values.pretty ? 2 : undefined)}\n`);
@@ -35,6 +37,7 @@ Options: --data-dir DIR  --app EXPECTED_APP  --timeout MS  --pretty
          --platform-tools (on-demand ADB/HDC/Simulator inventory and doctor)
          --design-catalog DIR (external design token catalog files)
          --plugin-dir DIR (external plugin registry; default ~/.facet/plugins)
+         --remote-url URL (use a remote device-host's tools; no local plugins, no mcp)
 Without opt-in flags, only offline evidence/query/runtime plugins load.
 Evidence defaults to ~/.facet/evidence. Tools report platform limits explicitly.`);
   } else {
@@ -42,21 +45,24 @@ Evidence defaults to ~/.facet/evidence. Tools report platform limits explicitly.
     if (command === 'call' && !positionals[1]) throw new Error('call requires a tool name');
     const timeoutMs = Number(values.timeout);
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) throw new Error('--timeout must be 1..120000');
-    const definitions = agentProfile({
-      directory: resolve(values['data-dir'] ?? resolve(homedir(), '.facet/evidence')),
-      ...(values['sdk-url'] ? { sdkUrl: values['sdk-url'] } : {}), ...(values.app ? { expectedApp: values.app } : {}),
-      control: values.control, ...(values['authority-dir'] ? { authorityDirectory: resolve(values['authority-dir']) } : {}),
-      platformTools: values['platform-tools'],
-      ...(values['design-catalog'] ? { designCatalog: resolve(values['design-catalog']) } : {}),
-      ...(values['plugin-dir'] ? { pluginDirectory: resolve(values['plugin-dir']) } : {}),
-    });
+    const definitions = values['remote-url']
+      ? [remoteClientPlugin(values['remote-url'])]
+      : agentProfile({
+        directory: resolve(values['data-dir'] ?? resolve(homedir(), '.facet/evidence')),
+        ...(values['sdk-url'] ? { sdkUrl: values['sdk-url'] } : {}), ...(values.app ? { expectedApp: values.app } : {}),
+        control: values.control, ...(values['authority-dir'] ? { authorityDirectory: resolve(values['authority-dir']) } : {}),
+        platformTools: values['platform-tools'],
+        ...(values['design-catalog'] ? { designCatalog: resolve(values['design-catalog']) } : {}),
+        ...(values['plugin-dir'] ? { pluginDirectory: resolve(values['plugin-dir']) } : {}),
+      });
+    if (command === 'mcp' && values['remote-url']) throw new Error('mcp is not available over --remote-url yet');
     if (command === 'mcp') definitions.push(mcpPlugin({ onClose: () => { void stop().catch(error => console.error(String(error))); } }));
-    runtime = new Runtime(values['sdk-url'] ? 'local-agent' : 'offline-agent', definitions);
+    runtime = new Runtime(values['remote-url'] ? 'remote-client' : values['sdk-url'] ? 'local-agent' : 'offline-agent', definitions);
     await runtime.start();
     abort.signal.throwIfAborted();
     if (command !== 'mcp') {
       const cli = runtime.service(commandLine)!;
-      if (command === 'tools') output(cli.tools());
+      if (command === 'tools') output(await cli.tools());
       else {
         const input: unknown = JSON.parse(values.input);
         if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('--input must be a JSON object');

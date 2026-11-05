@@ -42,7 +42,7 @@
 | P21 | Agent：AgentChat、ACP/多 Agent、文件与 diff、会话和选择上下文 | 待实现 |
 | P22 | 自动化：locator/断言、Vitest/Playwright fixtures、租约、trace 与报告 | Locator/轮询断言/trace/vitest harness 已迁（离线实例通过）；live 动作租约桥接待设备验证；Playwright adapter、录制转测试代码待迁 |
 | P23 | 插件分发：安装/更新/审批/回滚、懒激活、Panel/overlay、secret/fetch/存储 | 登记目录与审批状态机、受信装载（register→approve→enable→load 真实模块实例通过）已接入；懒激活/Panel/overlay/secret/fetch/存储待实现 |
-| P24 | 远程：device-host/client、Hub/relay、共享、认证与所有权 | 待实现 |
+| P24 | 远程：device-host/client、Hub/relay、共享、认证与所有权 | remote-client 已接入（commandLine 转发远端 Inspector /api/tools，双进程 CLI 与双运行时 loopback 实例通过）；device-host 导出面、Hub/relay、认证与所有权待实现 |
 | P25 | 运维：依赖准备、版本目录、升级预检/维护/恢复、主机升级、guides | 版本目录与升级预检已接入（版本比较/严格解析/渠道选择/TTL 缓存/退避，loopback HTTP 实例通过）；依赖准备/维护/恢复/主机升级/guides 待迁 |
 | N01 | Android SDK：原生采集/输入/截图/生命周期、业务中立扩展点 | 请求插件已接线、AAR 编译通过；后端抽离/设备验收待完成 |
 | N02 | iOS SDK：原生采集/输入/截图/生命周期、业务中立扩展点 | 领域请求插件已接线、Simulator 编译通过；资源抽离/设备验收待完成 |
@@ -317,6 +317,12 @@
 - RuntimeControl 新增 `mount(definition)`：与构造期同一校验（重复 id/服务提供者、依赖环），失败回滚插入不留幻影记录；入队与 setEnabled 同一串行通道，挂载后即启用。`builtin.external-plugins` 受信装载器：读取登记目录下 `facet-plugin.js` 的 default 导出，校验 PluginDefinition 形状（id 与登记一致、title/description、provides/requires 为 `facet.*` 服务引用、load 函数）后经 mount 装载；未审批/未启用/模块导入失败/形状不符明确拒绝。`facet_plugin_load` 工具同语义。
 - **信任边界如实声明**：外部代码与内置插件同进程同级信任（无 OS 沙箱），装载即执行其 load/activate；从登记移除不卸载已装载实例（卸载走运行态控制）。懒激活、按能力声明挂载、低信任隔离属后续。
 - 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 71 项（新增 1 项：真实动态导入外部模块——登记→审批→启用→装载后快照 active 且服务可调用；未审批/未启用/重复装载/坏模块拒绝且不留幻影记录）。
+
+### P24 · 远程工具客户端（双进程实例通过）
+
+- `builtin.remote-client` 插件：提供 CommandLine 服务（tools/call），把远端 device-host（Inspector HTTP 面的 `/api/tools`）当作本进程工具来源——列表与调用原样转发，结果/错误语义同本地（E_TOOL_UNAVAILABLE/E_EVIDENCE_ID 等原样透传）；传输失败直接抛出（E_REMOTE_HOST 或网络错误），不冒充工具结果。URL 要求无凭据 http(s)；timeout 1..120000ms（远端另有请求超时上限，如实记录）。CLI `--remote-url URL`（remote-client 装配：无本地插件、无 mcp）。CommandLine.tools 契约放宽为可返回 Promise（远程拉取；本地目录不受影响）。
+- 无认证与所有权协商——Inspector 现有同源/loopback 守卫是当前唯一边界；跨主机共享、Hub/relay、认证与所有权属后续批次。
+- 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 72 项（新增 1 项双运行时 loopback 实例：host 存证→client 列表/加载/远端错误转发/坏 timeout/凭据 URL 拒绝/主机关闭后传输失败抛出）；真实双进程 CLI 冒烟（`facet tools/call --remote-url http://127.0.0.1:49195` 转发 device-inspector 主进程）通过。
 
 ### P18 · 走查录制时间锚（实例通过）
 
