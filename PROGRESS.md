@@ -36,7 +36,7 @@
 | P15 | 日志文件：三端日志、过滤/轮转/离线 marker、文件传输与 scope | SDK 事件/三端限时日志/文件 scope 与受控传输已接线；持久轮转/marker/远程 upload 待迁，统一验证后置 |
 | P16 | 平台诊断：崩溃、进程、定位、受控 exec、底层工具就绪 | iOS 真机进程/崩溃列表与受控报告读取已接线；受控 exec 逃生舱已接入（只读判定命令级验证）；定位/其余平台待迁，统一验证后置 |
 | P17 | 调试控制：watcher、系统弹窗、popup shield、设计模式与保护状态租约 | 双端 App watcher/设计模式、iOS popup shield 临时租约已接线；系统弹窗/安全窗口/console 控制待迁，统一验证后置 |
-| P18 | 走查：标注/评论/状态、证据导出、复验关联 | 离线服务/CLI/MCP、形状绑定/测距、评论/状态/复验证据、SVG/完整包导入导出已接线；走查 Web 界面已接（offline-review）；截图合成/裁剪、录制时间锚待接 |
+| P18 | 走查：标注/评论/状态、证据导出、复验关联 | 离线服务/CLI/MCP、形状绑定/测距、评论/状态/复验证据、SVG/完整包导入导出、走查 Web 界面（offline-review）、录制时间锚已接线；截图烧录/裁剪（依赖图像合成）待接 |
 | P19 | 设计 Token：catalog、匹配/归属、写死值证据、多模式版本、覆盖率 | 算法/工具/文件 catalog provider 与 CLI/MCP `--design-catalog` 装配已接线；消费界面待接（P20） |
 | P20 | 组织界面：多标签/快照、世界画布/泳道、设备墙、移动端布局 | 走查界面（offline-review 装配）已接；多标签/画布/泳道、设备墙、移动端布局待迁 |
 | P21 | Agent：AgentChat、ACP/多 Agent、文件与 diff、会话和选择上下文 | 待实现 |
@@ -305,3 +305,9 @@
 - catalog.json 经 tmp+rename 原子写、DirectoryLock 串行化跨进程写（与证据/走查同锁语义）；损坏 catalog 明确失败不清空重建；条目结构逐字段校验。id 限定 `external.<name>` 与内置前缀区分。**只登记不装载**：外部代码的加载、懒激活、Panel/overlay、secret/fetch 属后续批次，本插件不读取或执行任何外部内容。
 - 工具：facet_plugin_list/get/register/approve/enable/rollback/remove；CLI `--plugin-dir DIR`（默认 `~/.facet/plugins`）。
 - 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 65 项（新增 2 项：完整状态机〔审批门/升级历史/幂等/回滚/工具入口〕；坏 id/version/missing path 拒绝、双实例共享目录互见写入、损坏 catalog 拒绝）；CLI 冒烟 `facet tools/call --plugin-dir` 通过。
+
+### P18 · 走查录制时间锚（实例通过）
+
+- `facet_review_anchor` / `facet_review_anchor_remove`：把一条走查关联到 facet_video_package 视频证据的某一时刻，经 reviews 契约的受信 `setExtension` 写入独占槽 `ext['facet.recording']`（videoEvidenceId+atMs+snapshotId+可选 note）。工具不能伪造任意扩展命名空间——槽名固定，值的形状（视频证据存在、为视频包、atMs 在 manifest.durationMs 内）由插件写入前校验；revision 冲突按走查既有语义拒绝。
+- 锚是关联声明不是事实断言：抽帧/核验用 facet_video_frame；走查导出包含 ext（随记录序列化）。
+- 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 66 项（新增 1 项：构造视频包证据→设锚/时长越界拒绝/非视频证据拒绝/旧 revision 冲突/读取/移除后 ext 清空）。截图烧录/裁剪依赖图像合成（原实现用 sharp，Facet 未引入），后续批次再定方案。
