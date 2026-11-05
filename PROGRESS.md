@@ -41,7 +41,7 @@
 | P20 | 组织界面：多标签/快照、世界画布/泳道、设备墙、移动端布局 | 走查界面（offline-review 装配）已接；多标签/画布/泳道、设备墙、移动端布局待迁 |
 | P21 | Agent：AgentChat、ACP/多 Agent、文件与 diff、会话和选择上下文 | 待实现 |
 | P22 | 自动化：locator/断言、Vitest/Playwright fixtures、租约、trace 与报告 | Locator/轮询断言/trace/vitest harness 已迁（离线实例通过）；live 动作租约桥接待设备验证；Playwright adapter、录制转测试代码待迁 |
-| P23 | 插件分发：安装/更新/审批/回滚、懒激活、Panel/overlay、secret/fetch/存储 | 待实现 |
+| P23 | 插件分发：安装/更新/审批/回滚、懒激活、Panel/overlay、secret/fetch/存储 | 登记目录与审批状态机已接入（register/approve/enable/rollback/remove，目录锁+原子写）；外部代码装载/懒激活/扩展槽位待实现 |
 | P24 | 远程：device-host/client、Hub/relay、共享、认证与所有权 | 待实现 |
 | P25 | 运维：依赖准备、版本目录、升级预检/维护/恢复、主机升级、guides | 待实现 |
 | N01 | Android SDK：原生采集/输入/截图/生命周期、业务中立扩展点 | 请求插件已接线、AAR 编译通过；后端抽离/设备验收待完成 |
@@ -298,3 +298,10 @@
 
 - `facet_video_frame`：从 facet_video_package 生成的视频证据抽一帧保存为新自包含证据（frame.jpg + frame.json，记录请求时刻与来源链）。语义如实定义为 **atMs 起首个可解码帧**（ffmpeg `-ss` 输入侧 seek 对齐帧时间戳，非显示时刻区间；工具描述写明）。atMs 超出 manifest.durationMs 提前拒绝并如实报告；无帧可解（静止流）报 E_VIDEO_FRAME，不冒充片头帧。JPEG magic 校验输出；ffmpeg 走同一受限执行器与定位。
 - 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 63 项（video-package 测试新增抽帧实例：红/绿/蓝三时刻抽帧并解码中心像素验证通道主导性——编解码往返存在 range 损耗〔绿通道衰减至 ~129〕，验证的是抽到正确时刻的帧而非无损色彩；超时长拒绝与非视频证据拒绝）。帧上标注、逐步快照合包待迁。
+
+### P23 · 外部插件登记目录与审批状态机（起步）
+
+- 迁入原 PluginCatalog/PluginGrantStore 的登记与审批语义（合并为单一 catalog.json）：`pluginRegistry` 契约与 `builtin.plugin-registry` 插件——register（本地目录必须存在，只 stat 不读内容；同 id 新版本视为升级并清空审批、旧版本入 ≤20 条历史，同版本同路径幂等）、approve（带备注与时间）、setEnabled（未审批拒绝启用）、rollback（回上一登记版本并要求重新审批，旧目录不存在/无历史明确拒绝）、remove。
+- catalog.json 经 tmp+rename 原子写、DirectoryLock 串行化跨进程写（与证据/走查同锁语义）；损坏 catalog 明确失败不清空重建；条目结构逐字段校验。id 限定 `external.<name>` 与内置前缀区分。**只登记不装载**：外部代码的加载、懒激活、Panel/overlay、secret/fetch 属后续批次，本插件不读取或执行任何外部内容。
+- 工具：facet_plugin_list/get/register/approve/enable/rollback/remove；CLI `--plugin-dir DIR`（默认 `~/.facet/plugins`）。
+- 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 65 项（新增 2 项：完整状态机〔审批门/升级历史/幂等/回滚/工具入口〕；坏 id/version/missing path 拒绝、双实例共享目录互见写入、损坏 catalog 拒绝）；CLI 冒烟 `facet tools/call --plugin-dir` 通过。

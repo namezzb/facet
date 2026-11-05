@@ -19,7 +19,7 @@ try {
     input: { type: 'string', default: '{}' }, timeout: { type: 'string', default: '30000' },
     pretty: { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h' },
     control: { type: 'boolean', default: false }, 'authority-dir': { type: 'string' },
-    'platform-tools': { type: 'boolean', default: false }, 'design-catalog': { type: 'string' },
+    'platform-tools': { type: 'boolean', default: false }, 'design-catalog': { type: 'string' }, 'plugin-dir': { type: 'string' },
   } });
   const command = positionals[0] ?? 'help';
   const output = (data: unknown) => process.stdout.write(`${JSON.stringify(data, null, values.pretty ? 2 : undefined)}\n`);
@@ -34,6 +34,7 @@ Options: --data-dir DIR  --app EXPECTED_APP  --timeout MS  --pretty
          --control (task/lease tools without SDK)  --authority-dir DIR
          --platform-tools (on-demand ADB/HDC/Simulator inventory and doctor)
          --design-catalog DIR (external design token catalog files)
+         --plugin-dir DIR (external plugin registry; default ~/.facet/plugins)
 Without opt-in flags, only offline evidence/query/runtime plugins load.
 Evidence defaults to ~/.facet/evidence. Tools report platform limits explicitly.`);
   } else {
@@ -47,6 +48,7 @@ Evidence defaults to ~/.facet/evidence. Tools report platform limits explicitly.
       control: values.control, ...(values['authority-dir'] ? { authorityDirectory: resolve(values['authority-dir']) } : {}),
       platformTools: values['platform-tools'],
       ...(values['design-catalog'] ? { designCatalog: resolve(values['design-catalog']) } : {}),
+      ...(values['plugin-dir'] ? { pluginDirectory: resolve(values['plugin-dir']) } : {}),
     });
     if (command === 'mcp') definitions.push(mcpPlugin({ onClose: () => { void stop().catch(error => console.error(String(error))); } }));
     runtime = new Runtime(values['sdk-url'] ? 'local-agent' : 'offline-agent', definitions);
