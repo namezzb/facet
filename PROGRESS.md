@@ -38,7 +38,7 @@
 | P17 | 调试控制：watcher、系统弹窗、popup shield、设计模式与保护状态租约 | 双端 App watcher/设计模式、iOS popup shield 临时租约已接线；系统弹窗/安全窗口/console 控制待迁，统一验证后置 |
 | P18 | 走查：标注/评论/状态、证据导出、复验关联 | 离线服务/CLI/MCP、形状绑定/测距、评论/状态/复验证据、SVG/完整包导入导出、走查 Web 界面（offline-review）、录制时间锚已接线；截图烧录/裁剪（依赖图像合成）待接 |
 | P19 | 设计 Token：catalog、匹配/归属、写死值证据、多模式版本、覆盖率 | 算法/工具/文件 catalog provider 与 CLI/MCP `--design-catalog` 装配已接线；消费界面待接（P20） |
-| P20 | 组织界面：多标签/快照、世界画布/泳道、设备墙、移动端布局 | 走查界面（offline-review 装配）已接；多标签/画布/泳道、设备墙、移动端布局待迁 |
+| P20 | 组织界面：多标签/快照、世界画布/泳道、设备墙、移动端布局 | 走查界面（offline-review 装配）已接，含录制时间锚展示与抽帧查看（浏览器实例通过）；多标签/画布/泳道、设备墙、移动端布局待迁 |
 | P21 | Agent：AgentChat、ACP/多 Agent、文件与 diff、会话和选择上下文 | 待实现 |
 | P22 | 自动化：locator/断言、Vitest/Playwright fixtures、租约、trace 与报告 | Locator/轮询断言/trace/vitest harness 已迁（离线实例通过）；live 动作租约桥接待设备验证；Playwright adapter、录制转测试代码待迁 |
 | P23 | 插件分发：安装/更新/审批/回滚、懒激活、Panel/overlay、secret/fetch/存储 | 登记目录与审批状态机已接入（register/approve/enable/rollback/remove，目录锁+原子写）；外部代码装载/懒激活/扩展槽位待实现 |
@@ -317,6 +317,12 @@
 - `facet_review_anchor` / `facet_review_anchor_remove`：把一条走查关联到 facet_video_package 视频证据的某一时刻，经 reviews 契约的受信 `setExtension` 写入独占槽 `ext['facet.recording']`（videoEvidenceId+atMs+snapshotId+可选 note）。工具不能伪造任意扩展命名空间——槽名固定，值的形状（视频证据存在、为视频包、atMs 在 manifest.durationMs 内）由插件写入前校验；revision 冲突按走查既有语义拒绝。
 - 锚是关联声明不是事实断言：抽帧/核验用 facet_video_frame；走查导出包含 ext（随记录序列化）。
 - 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 66 项（新增 1 项：构造视频包证据→设锚/时长越界拒绝/非视频证据拒绝/旧 revision 冲突/读取/移除后 ext 清空）。截图烧录/裁剪依赖图像合成（原实现用 sharp，Facet 未引入），后续批次再定方案。
+
+### P20 · 走查界面录制时间锚与抽帧查看（浏览器实例通过）
+
+- 走查详情面板渲染 `ext['facet.recording']` 锚：视频证据短 ID、时刻与备注；「抽帧查看」调用 facet_video_frame 抽取该时刻实际帧并经 facet_evidence_asset 以 data URL 内联显示，抽取失败如实报错不静默。锚是关联声明，界面注明实际画面来自抽帧而非声明本身。review.html 增加空 favicon 声明消除 404 噪声。
+- 有头浏览器（Playwright）实例验收：ffmpeg lavfi 生成红绿蓝三段 800ms 真视频封为视频证据，走查锚定 600ms；页面选中走查后锚区显示（证据/时刻/备注），点击抽帧后内联 64×64 JPEG 且 canvas 中心像素为蓝（600ms 正确取到蓝帧）；验证后浏览器与服务器已关闭。全量 70 项测试通过（界面行为无新增 vitest 项，浏览器实例为验证等级）。
+- 剩余：锚的创建入口仍在 CLI/MCP（界面创建需视频证据选择器，后置）；多标签/画布/泳道、设备墙、移动端布局未迁。
 
 ### P25 · 版本目录与升级预检（loopback 实例通过）
 

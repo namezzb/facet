@@ -131,6 +131,28 @@ async function selectReview(id) {
     await change({ kind: 'comment', text }); commentBox.value = '';
   });
   detail.append(thread, commentBox, commentButton);
+  // 录制时间锚：锚是关联声明，抽帧经 facet_video_frame 取该时刻的实际画面。
+  const anchor = review.ext && review.ext['facet.recording'];
+  if (anchor) {
+    const section = el('div', undefined, 'anchor');
+    section.append(el('strong', `录制时间锚 @ ${anchor.atMs}ms`),
+      el('p', `视频证据 ${anchor.videoEvidenceId.slice(0, 8)}${anchor.note ? ` · ${anchor.note}` : ''}`, 'hint'));
+    const frameButton = el('button', '抽帧查看');
+    const frameHost = el('div', undefined, 'anchor-frame');
+    frameButton.addEventListener('click', async () => {
+      frameHost.replaceChildren(el('p', '正在抽取该时刻的帧…', 'hint'));
+      try {
+        const frame = await call('facet_video_frame', { id: anchor.videoEvidenceId, atMs: anchor.atMs });
+        const image = await call('facet_evidence_asset', { id: frame.evidence.id, name: 'frame.jpg' });
+        const img = document.createElement('img');
+        img.src = `data:${image.mimeType};base64,${image.base64}`;
+        img.alt = `录制帧 @ ${anchor.atMs}ms`;
+        frameHost.replaceChildren(img);
+      } catch (error) { frameHost.replaceChildren(); showError(error); }
+    });
+    section.append(frameButton, frameHost);
+    detail.append(section);
+  }
   const verify = el('div', undefined, 'verify');
   verify.append(el('strong', '人工复核（本机受信入口，user 身份）'));
   const note = document.createElement('input'); note.id = 'verify-note'; note.placeholder = '复核结论备注'; note.maxLength = 8192;
