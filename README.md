@@ -67,7 +67,8 @@ pnpm facet --control tools
 - 媒体与事件：`facet_media_capture` 保存短时 JPEG/H.264 原始帧证据；`facet_events` 查询当前连接的有界事件缓冲。
 - 录制与回放：`facet_record_events`、`facet_record_timeline`、`facet_replay_export`、`facet_replay`。
 - 四端原生源码与业务扩展边界：[sdk/README.md](sdk/README.md)。
-- 按需设备发现：`--platform-tools` 加载 Android / Harmony / iOS Simulator 的清单与 doctor 插件；默认无轮询。
+- 按需设备发现：`--platform-tools` 加载 Android / Harmony / iOS Simulator / iOS 真机的清单与 doctor 插件；默认无轮询。
+- 系统日志与诊断：三端按 App 采集日志；iOS 真机进程/崩溃报告通过独立插件提供。
 
 `facet_action` 的 sessionId 可省略，绑定本次 CLI/MCP 连接；requestId 必填，重复请求不重新执行。动作需先创建 task，并对 `facet_target` 返回的 authorityTarget 取得 lease。`acknowledged` 是 SDK 回执；只有 fill/clear 读回一致才返回 `verified`。
 
@@ -106,3 +107,14 @@ pnpm facet --platform-tools --control tools
 ```
 
 执行顺序固定，首个失败/unknown 后跳过剩余步骤；requestId 在数据目录持久去重，进程中断不自动重放。assert 使用查询契约判定数量，未知状态不补默认值。`facet_replay_export` 返回待审阅候选，坐标单位、文本插入/替换和推断等待/断言需明确后再编写上述执行格式。
+
+系统日志按次采集，无常驻 daemon：
+
+```bash
+pnpm facet --platform-tools call facet_android_logs --input '{"target":{"platform":"android","serial":"DEVICE_SERIAL"},"bundleId":"your.app","durationMs":3000,"filter":{"minLevel":"warn"}}'
+pnpm facet --platform-tools call facet_ios_usb_devices
+```
+
+`facet_harmony_logs` / `facet_ios_usb_logs` 使用同一契约，最多 60 秒/2000 条/4 MiB，返回原生级别、时间来源、实际过滤方式、退出与截断信息。当前按一次连接采集，没有跨进程重启监督；HiLog 年份/时区由主机推断。iOS 真机使用 PATH 中的 go-ios 或 `FACET_GO_IOS_BIN`，可传现有 tunnelInfoPort，不自动配对/建隧道/重启 App。
+
+iOS 真机还提供 `facet_ios_usb_processes` / `crashes`；原生格式未识别时返回原始输出。`--control` 另提供 `facet_ios_usb_crash_read`，先用 `facet_ios_usb_target` 的 authorityTarget 取得 lease。报告暂存后返回 base64 与 SHA-256（响应最多 8 MiB），调用结束清理；iOS 真机 App 管理和 Simulator 系统日志仍待接入。

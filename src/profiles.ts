@@ -29,6 +29,10 @@ import { recordingAnalysisPlugin } from './plugins/recording/analysis.js';
 import { recordingCapturePlugin } from './plugins/recording/capture.js';
 import { replayPlugin } from './plugins/replay/index.js';
 import { recordingAnalysisToolsPlugin, recordingCaptureToolsPlugin, replayToolsPlugin } from './plugins/tools/recording.js';
+import { logsPlugin } from './plugins/logs/index.js';
+import { logToolsPlugin } from './plugins/tools/logs.js';
+import { iosDiagnosticsPlugin } from './plugins/diagnostics/ios.js';
+import { iosDiagnosticToolsPlugin } from './plugins/tools/diagnostics.js';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
@@ -36,6 +40,10 @@ export function agentProfile(options: { directory: string; sdkUrl?: string; expe
   const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin(), inspectionPlugin(), inspectionToolsPlugin(), designTokensPlugin(), tokenToolsPlugin(), recordingAnalysisPlugin(), recordingAnalysisToolsPlugin()];
   if (options.platformTools) for (const platform of ['android', 'harmony', 'ios-simulator'] as const) {
     plugins.push(platformPlugin(platform), platformToolsPlugin(platform), deviceManagementPlugin(platform, options.control), deviceManagementToolsPlugin(platform, options.control));
+  }
+  if (options.platformTools) {
+    plugins.push(platformPlugin('ios-usb'), platformToolsPlugin('ios-usb'), iosDiagnosticsPlugin(options.control), iosDiagnosticToolsPlugin(options.control));
+    for (const platform of ['android', 'harmony', 'ios-usb'] as const) plugins.push(logsPlugin(platform), logToolsPlugin(platform));
   }
   if (options.sdkUrl || options.control) plugins.push(authorityPlugin({ directory: options.authorityDirectory ?? resolve(homedir(), '.facet/control') }), authorityToolsPlugin());
   if (options.sdkUrl) plugins.push(sdkPlugin({ url: options.sdkUrl, enableInput: true, enableCapabilities: true, enableMedia: true, ...(options.expectedApp ? { expectedApp: options.expectedApp } : {}) }), observeSdkPlugin(), liveToolsPlugin(options), inputToolsPlugin(), actionsPlugin(resolve(options.directory, 'actions')), actionToolsPlugin(), sdkToolsPlugin(), eventsPlugin(), eventsToolsPlugin(), mediaPlugin(), mediaToolsPlugin(), recordingCapturePlugin(), recordingCaptureToolsPlugin(), replayPlugin(resolve(options.directory, 'replays')), replayToolsPlugin());

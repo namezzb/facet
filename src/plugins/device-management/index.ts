@@ -1,11 +1,11 @@
 import { authority } from '../../contracts/authority.js';
-import { deviceManagement, platformAuthorityTarget, type DeviceOperationReceipt } from '../../contracts/device-management.js';
-import { platformDiscovery, type PlatformKind } from '../../contracts/platform.js';
+import { deviceManagement, platformAuthorityTarget, type DeviceOperationReceipt, type ManagedPlatformKind } from '../../contracts/device-management.js';
+import { platformDiscovery } from '../../contracts/platform.js';
 import type { ReadOptions } from '../../contracts/sdk.js';
 import { FacetError } from '../../contracts/errors.js';
 import type { PluginDefinition } from '../../runtime/contracts.js';
 
-export function deviceManagementPlugin(platform: PlatformKind, enableControl = false): PluginDefinition {
+export function deviceManagementPlugin(platform: ManagedPlatformKind, enableControl = false): PluginDefinition {
   return {
     id: `builtin.device-management-${platform}`, title: `${platform} App 与设备管理`,
     description: '迁移平台 App/设备命令；写入受租约保护，失败不重试。',

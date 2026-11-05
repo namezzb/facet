@@ -1,5 +1,5 @@
 import { deviceManagement, type DeviceOperationRequest, type DeviceTarget } from '../../contracts/device-management.js';
-import type { PlatformKind } from '../../contracts/platform.js';
+import type { ManagedPlatformKind } from '../../contracts/device-management.js';
 import { toolCatalog } from '../../contracts/tools.js';
 import type { PluginDefinition } from '../../runtime/contracts.js';
 
@@ -14,7 +14,7 @@ const operation = { oneOf: [
   object({ kind: { const: 'rotate' }, orientation: { enum: ['portrait', 'landscape'] } }, ['kind', 'orientation']),
 ] };
 
-export function deviceManagementToolsPlugin(platform: PlatformKind, enableControl = false): PluginDefinition {
+export function deviceManagementToolsPlugin(platform: ManagedPlatformKind, enableControl = false): PluginDefinition {
   return {
     id: `builtin.tools-device-management-${platform}`, title: `${platform} App 管理工具`, description: '同一工具契约连接 CLI/MCP，写操作需要本机使用权。',
     provides: [], requires: [toolCatalog, deviceManagement[platform]],

@@ -1,7 +1,7 @@
 import type { ServiceRef } from '../runtime/contracts.js';
 import type { ReadOptions } from './sdk.js';
 
-export type PlatformKind = 'android' | 'harmony' | 'ios-simulator';
+export type PlatformKind = 'android' | 'harmony' | 'ios-simulator' | 'ios-usb';
 export interface PlatformDevice {
   /** Platform transport identity. Not an SDK stableDeviceId or authority target. */
   id: string;
@@ -32,4 +32,5 @@ export const platformDiscovery: Record<PlatformKind, ServiceRef<PlatformDiscover
   android: { name: 'facet.platform.android' },
   harmony: { name: 'facet.platform.harmony' },
   'ios-simulator': { name: 'facet.platform.ios-simulator' },
+  'ios-usb': { name: 'facet.platform.ios-usb' },
 };

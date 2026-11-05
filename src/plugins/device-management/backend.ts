@@ -5,26 +5,11 @@ import { tmpdir } from 'node:os';
 import { join, extname } from 'node:path';
 import type { DeviceTarget, InstalledApp, AppInventory, DeviceOperation } from '../../contracts/device-management.js';
 import type { PlatformExec } from '../../adapters/platform/process.js';
-import { findAdbBinary } from '../../adapters/platform/adb.js';
-import { findHdcBinary } from '../../adapters/platform/hdc.js';
-import { resolveSimctlExecutable } from '../../adapters/platform/simctl.js';
 import { FacetError } from '../../contracts/errors.js';
 import { parseAndroidPackageList, parseAndroidPackageVersions, parseHarmonyBundleLabels, parseHarmonyBundleDetails, plistVersion, versionFields, IOS_HOME_SCREEN_SYSTEM_APPS, parseHarmonyDisplayPowerState, parseAndroidLocked, parseAndroidKeyguardDismissible, parseAndroidForegroundPackage } from './parsers.js';
 
-export type DeviceRun = (args: string[], timeoutMs?: number) => Promise<string>;
-
-export async function deviceRunner(target: DeviceTarget, execute: PlatformExec): Promise<DeviceRun> {
-  const binary = target.platform === 'android' ? await findAdbBinary() : target.platform === 'harmony' ? await findHdcBinary(execute) : await resolveSimctlExecutable({ execute });
-  return (args, timeoutMs = 10000) => execute(binary, target.platform === 'android' ? ['-s', target.serial, ...args]
-    : target.platform === 'harmony' ? ['-t', target.serial, ...args] : [args[0]!, target.serial, ...args.slice(1)], timeoutMs);
-}
-
-export function validateTarget(target: DeviceTarget, platform: DeviceTarget['platform']): void {
-  if (!target || target.platform !== platform || typeof target.serial !== 'string'
-    || !/^[A-Za-z0-9][A-Za-z0-9._:\-\[\]]{0,255}$/.test(target.serial)
-    || ['booted', 'all'].includes(target.serial.toLowerCase())) throw new FacetError('E_DEVICE_TARGET', 'Use an explicit platform serial/UDID, never booted or all');
-  if (platform === 'ios-simulator' && !/^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$/.test(target.serial)) throw new FacetError('E_DEVICE_TARGET', 'Expected a complete Simulator UDID');
-}
+import { deviceRunner, validateTarget, type DeviceRun } from '../../adapters/platform/target.js';
+export { deviceRunner, validateTarget };
 
 function identifier(value: unknown, label: string): asserts value is string {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_][A-Za-z0-9._-]{0,255}$/.test(value)) throw new FacetError('E_DEVICE_ARGS', `Invalid ${label}`);

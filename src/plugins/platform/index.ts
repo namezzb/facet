@@ -9,8 +9,9 @@ export function platformPlugin(platform: PlatformKind): PluginDefinition {
     id: `builtin.platform-${platform}`, title: `${platform} 设备发现`, description: '按次查询平台清单和工具诊断；不抢占设备，不自动修复 daemon。',
     provides: [platformDiscovery[platform]], requires: [],
     load: async () => {
-      const [{ PlatformProcesses }, adb, hdc, simctl] = await Promise.all([
+      const [{ PlatformProcesses }, adb, hdc, simctl, goios] = await Promise.all([
         import('../../adapters/platform/process.js'), import('../../adapters/platform/adb.js'), import('../../adapters/platform/hdc.js'), import('../../adapters/platform/simctl.js'),
+        import('../../adapters/platform/go-ios.js'),
       ]);
       return { activate(ctx) {
         const processes = new PlatformProcesses(ctx.signal);
@@ -38,6 +39,8 @@ export function platformPlugin(platform: PlatformKind): PluginDefinition {
                   // list targets establishes presence, not authorization or channel health.
                   state: 'unknown', metadata: { listed: true },
                 }));
+              } else if (platform === 'ios-usb') {
+                devices = goios.parseGoIosDeviceList(await execute(await goios.findGoIosBinary(), ['list'], 10000)).map(serial => ({ id: `ios-usb:${serial}`, serial, state: 'unknown', metadata: { listed: true, pairingProbed: false } }));
               } else {
                 const source = new simctl.SimctlInventorySource({ execute });
                 devices = (await source.listBooted()).map(device => ({
@@ -56,8 +59,9 @@ export function platformPlugin(platform: PlatformKind): PluginDefinition {
             try {
               const executable = platform === 'android' ? await adb.findAdbBinary()
                 : platform === 'harmony' ? await hdc.findHdcBinary(execute)
+                : platform === 'ios-usb' ? await goios.findGoIosBinary()
                 : await simctl.resolveSimctlExecutable({ execute });
-              const version = await execute(executable, platform === 'android' ? ['version'] : platform === 'harmony' ? ['-v'] : ['help'], 5000);
+              const version = await execute(executable, platform === 'android' ? ['version'] : platform === 'harmony' ? ['-v'] : platform === 'ios-usb' ? ['--help'] : ['help'], 5000);
               signal.throwIfAborted();
               return { platform, state: 'available', executable, version: version.trim().slice(0, 1024) };
             } catch (error) {

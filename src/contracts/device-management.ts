@@ -33,7 +33,8 @@ export interface DeviceManagement {
   apps(target: DeviceTarget, options?: ReadOptions & { withVersion?: boolean; includeSystem?: boolean }): Promise<AppInventory>;
   perform(request: DeviceOperationRequest, options?: ReadOptions): Promise<DeviceOperationReceipt>;
 }
-export const deviceManagement: Record<PlatformKind, ServiceRef<DeviceManagement>> = {
+export type ManagedPlatformKind = Exclude<PlatformKind, 'ios-usb'>;
+export const deviceManagement: Record<ManagedPlatformKind, ServiceRef<DeviceManagement>> = {
   android: { name: 'facet.device-management.android' },
   harmony: { name: 'facet.device-management.harmony' },
   'ios-simulator': { name: 'facet.device-management.ios-simulator' },
