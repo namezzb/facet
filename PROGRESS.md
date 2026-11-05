@@ -8,8 +8,8 @@
 
 - 骨架、iOS 只读链路、证据、CLI/MCP/Web、本机使用权已有实例证据。新批次已迁动作/分析、四端 SDK、平台工具、媒体/录制回放、日志/诊断、文件、调试与走查；这些新能力待统一验证。
 - 原始参考：coowise2 `cf21b70aca77c2fc8b5d1a461fbe3c9cce4e26e4` 上的新运行骨架；不链接旧 Server/Gateway。
-- 2026-11-05 新会话按交接继续批量迁移：P19 外部 catalog 插件装配已接入（契约、文件 provider、CLI/MCP 工具与 `--design-catalog` 装配）；P20 起步的走查 Web 界面（`offline-review` 装配）已实例通过。完整目标尚未完成，下表所有未完成项继续保留。
-- 后续仍按功能域迁入代码、最小检查后提交推送，设备与完整回归统一后置。P20 剩余界面与 K1、P21–P25、原生拆分和业务适配按账本继续推进。
+- 2026-11-05 新会话按交接继续批量迁移：P19 外部 catalog 插件装配已接入（契约、文件 provider、CLI/MCP 工具与 `--design-catalog` 装配）；P20 起步的走查 Web 界面（`offline-review` 装配）已实例通过；P22 locator/断言/vitest harness 已迁（离线实例通过）。完整目标尚未完成，下表所有未完成项继续保留。
+- 后续仍按功能域迁入代码、最小检查后提交推送，设备与完整回归统一后置。P20 剩余界面、K1、P21/P23–P25、原生拆分和业务适配按账本继续推进。
 
 ## 完整功能范围
 
@@ -40,7 +40,7 @@
 | P19 | 设计 Token：catalog、匹配/归属、写死值证据、多模式版本、覆盖率 | 算法/工具/文件 catalog provider 与 CLI/MCP `--design-catalog` 装配已接线；消费界面待接（P20） |
 | P20 | 组织界面：多标签/快照、世界画布/泳道、设备墙、移动端布局 | 走查界面（offline-review 装配）已接；多标签/画布/泳道、设备墙、移动端布局待迁 |
 | P21 | Agent：AgentChat、ACP/多 Agent、文件与 diff、会话和选择上下文 | 待实现 |
-| P22 | 自动化：locator/断言、Vitest/Playwright fixtures、租约、trace 与报告 | 待实现 |
+| P22 | 自动化：locator/断言、Vitest/Playwright fixtures、租约、trace 与报告 | Locator/轮询断言/trace/vitest harness 已迁（离线实例通过）；live 动作租约桥接待设备验证；Playwright adapter、录制转测试代码待迁 |
 | P23 | 插件分发：安装/更新/审批/回滚、懒激活、Panel/overlay、secret/fetch/存储 | 待实现 |
 | P24 | 远程：device-host/client、Hub/relay、共享、认证与所有权 | 待实现 |
 | P25 | 运维：依赖准备、版本目录、升级预检/维护/恢复、主机升级、guides | 待实现 |
@@ -247,3 +247,11 @@
 - 人工复核受信入口：Inspector 新增 `POST /api/review-verify`（仅装配 reviews 服务时存在），固定 user 身份、要求关联证据并携带当前 revision；CLI/MCP 工具入口不变，agent 置 verified 仍被 E_REVIEW_ACTOR 拒绝。本机 loopback 同源即当前信任边界，无身份认证。
 - 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 44 项（新增 `test/review-ui.test.ts` 2 项：页面/资产/工具、agent 拒绝、user 复核通过、错误参数与跨源 403、其他装配不暴露该入口）。有头浏览器（Playwright）实例验收：种子证据含 PNG 与既有走查，加载 before 证据显示标注层与列表；创建图钉+矩形标注、绑定 Button 候选、评论（rev 2）、人工复核置 verified 并显示 user 复验记录与证据关联；控制台 0 error/0 warn，验证后已关闭浏览器与服务。修复验证中发现的两处问题：`#draft[hidden]` 被 display:grid 覆盖、复核响应按包装对象解析。
 - 剩余：多标签/世界画布/泳道、设备墙、移动端布局、带认证的人工入口、截图烧录/裁剪、录制时间锚均未实现；自动进位 P20 后续批次。
+
+### P22 · 自动化 locator/断言/fixtures（离线实例通过）
+
+- 从原 `@ali/coowise-automation` 迁入轮询内核（poll：至少一次、超时抛最后原因、attempt 异常致命）、LocatorError（携带候选）、trace 内核（MemoryTraceSink + 计时 step runner，running→passed/failed 事件）到 `src/adapters/automation/`，纯算法库、不依赖运行时。
+- Locator 适配 Facet Selector AST：getByTestId/Role/Text/Type/Label/Placeholder 链式构造（descendant 组合）、filter（hasText/hasNotText/has/hasNot/state）、and/or、nth/first/last/pick；strict 解析多于一个抛 E_LOCATOR_STRICT 并列出候选，未命中 E_LOCATOR_NO_MATCH；可见性只按已证明 localHidden 判定，未知不当隐藏。waitFor/waitForHidden 轮询，strict 违规致命不重试。
+- 轮询断言 `expect(locator)`（web-first 风格）：toBeVisible/toBeHidden/toBeEnabled/toBeDisabled/toBeFocused/toHaveText/toContainText/toHaveValue/toHaveCount（含 eq/gte/lte/gt/lt），`.not` 取反；状态未知（null）判未满足，不当真值。
+- `src/testing/index.ts` vitest harness `createFacetHarness`：复用 agentProfile 同一装配；`evidenceScreen(id)` 离线绑定固定证据（断言/查询），live `screen()` 每次重新捕获并把 tap/fill 等经 actions 契约派发（创建任务、claim/续租、requestId 每次唯一、排队如实抛错）；`harness.step` 自定义步骤入 trace，stop() 写 `automation/trace-*.json` 报告（目录名非 UUID，不干扰证据存储扫描）。离线 Screen 无动作后端，调用明确报 E_AUTOMATION_NO_BACKEND。
+- 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 46 项（新增 `test/automation.test.ts` 2 项：strict/过滤/nth/or/可见性事实/超时文案/离线动作拒绝；断言集含取反与未知状态、trace 报告落盘）。live 动作、租约桥接与真实设备断言未验证；Playwright adapter、失败证据自动归档、录制转测试代码待后续批次。

@@ -66,6 +66,20 @@ pnpm facet --design-catalog DIR call facet_design_tokens_catalog --input '{"id":
 
 未指定该目录时不装配 catalog provider 与对应工具，离线基础能力不受影响。
 
+在 Vitest 用例中驱动同一装配（P22 自动化 harness）：
+
+```ts
+import { createFacetHarness, expect } from 'facet/src/testing/index.js';
+
+const harness = await createFacetHarness({ directory: './.run/e2e', sdkUrl: 'ws://127.0.0.1:47300' });
+const save = harness.screen().getByTestId('save');
+await expect(save).toBeVisible();
+await save.tap();
+await harness.stop();  // 释放租约、关闭任务，trace 报告写入 directory/automation/
+```
+
+离线断言用 `harness.evidenceScreen(id)` 绑定既有证据；`expect(locator)` 支持 `.not` 取反与轮询超时。
+
 使用权由独立插件提供；`--control` 可在设备离线时管理任务：
 
 ```bash
