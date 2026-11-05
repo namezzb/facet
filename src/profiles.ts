@@ -14,11 +14,14 @@ import { authorityToolsPlugin } from './plugins/tools/authority.js';
 import { inputToolsPlugin } from './plugins/tools/input.js';
 import { actionsPlugin } from './plugins/actions/index.js';
 import { actionToolsPlugin } from './plugins/tools/actions.js';
+import { inspectionPlugin } from './plugins/inspection/index.js';
+import { designTokensPlugin } from './plugins/design-tokens/index.js';
+import { inspectionToolsPlugin, tokenToolsPlugin } from './plugins/tools/inspection.js';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
 export function agentProfile(options: { directory: string; sdkUrl?: string; expectedApp?: string; control?: boolean; authorityDirectory?: string }): PluginDefinition[] {
-  const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin()];
+  const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin(), inspectionPlugin(), inspectionToolsPlugin(), designTokensPlugin(), tokenToolsPlugin()];
   if (options.sdkUrl || options.control) plugins.push(authorityPlugin({ directory: options.authorityDirectory ?? resolve(homedir(), '.facet/control') }), authorityToolsPlugin());
   if (options.sdkUrl) plugins.push(sdkPlugin({ url: options.sdkUrl, enableInput: true, ...(options.expectedApp ? { expectedApp: options.expectedApp } : {}) }), observeIosPlugin(), liveToolsPlugin(options), inputToolsPlugin(), actionsPlugin(resolve(options.directory, 'actions')), actionToolsPlugin());
   return plugins;

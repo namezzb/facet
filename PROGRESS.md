@@ -28,15 +28,15 @@
 | P08 | 发现与能力：USB/网络/配对、多 App 关联、readiness、健康、doctor | 待实现 |
 | P09 | App 生命周期：安装/卸载/启动/停止/列表、包源、校验 | 待实现 |
 | P10 | 设备与窗口：唤醒/旋转/重启/折叠/窗口/TV 焦点等平台能力 | 待实现 |
-| P11 | 视觉与渲染：样式/字体/布局、遮挡/输入/绘制事实、裁剪/取色/测距/diff | 待实现 |
-| P12 | 关联数据：self/subtree、共享数据、来源、未知扩展数据保留 | 待实现 |
+| P11 | 视觉与渲染：样式/字体/布局、遮挡/输入/绘制事实、裁剪/取色/测距/diff | 边距/视觉事实/diff 已迁；其余待实现，统一验证后置 |
+| P12 | 关联数据：self/subtree、共享数据、来源、未知扩展数据保留 | 已迁代码待统一验证 |
 | P13 | LiveView：编码/降级、有界队列、音频、触点、媒体诊断 | 待实现 |
 | P14 | 录制回放：操作时间线/快照、视频/抽帧/标注、导入导出、replay | 待实现 |
 | P15 | 日志文件：三端日志、过滤/轮转/离线 marker、文件传输与 scope | 待实现 |
 | P16 | 平台诊断：崩溃、进程、定位、受控 exec、底层工具就绪 | 待实现 |
 | P17 | 调试控制：watcher、系统弹窗、popup shield、设计模式与保护状态租约 | 待实现 |
 | P18 | 走查：标注/评论/状态、证据导出、复验关联 | 待实现 |
-| P19 | 设计 Token：catalog、匹配/归属、写死值证据、多模式版本、覆盖率 | 待实现 |
+| P19 | 设计 Token：catalog、匹配/归属、写死值证据、多模式版本、覆盖率 | 算法与工具已迁；catalog 插件装配/界面待接 |
 | P20 | 组织界面：多标签/快照、世界画布/泳道、设备墙、移动端布局 | 待实现 |
 | P21 | Agent：AgentChat、ACP/多 Agent、文件与 diff、会话和选择上下文 | 待实现 |
 | P22 | 自动化：locator/断言、Vitest/Playwright fixtures、租约、trace 与报告 | 待实现 |
@@ -119,3 +119,10 @@
 - 迁移 swipe-geometry 与 text-entry 流程：新鲜快照 strict 定位、两帧稳定性、原生身份守卫；fill/clear 聚焦、最多 500 次退格、确认空值后填入并复验。无法观测的值不当成空字符串。
 - actions 插件独立提供 perform/wait，CLI/MCP 暴露 `facet_action` / `facet_wait`；请求 ID 原子占位并保存结果，进程中断保留 unknown，重复请求不重新派发。SDK 回执与字段值复验分开。
 - `pnpm typecheck && pnpm build` 通过；本批未执行设备动作与回归。完整遮挡事实、跨框架输入、动作证据归档与统一验收仍待推进。
+
+### P11 / P12 / P19 · 离线分析（待统一验证）
+
+- 直接迁入旧 protocol 的 layout-spacing、paint-evidence、render-evidence、design-tokens 算法；收窄输入模型，移除旧 Server/Gateway/protocol 包依赖。
+- inspection 插件提供几何边距、最近祖先 per-category self/subtree 继承与共享引用解引用、视觉原始事实、快照 diff。design-tokens 插件接受外部 catalog，保留颜色距离、模式取值、绑定/候选及覆盖率算法；不含业务 catalog。
+- CLI/MCP 增加 facet_spacing / facet_associated / facet_visual / facet_diff / facet_design_tokens。未知几何不补零；几何候选不冒充真实遮挡结论。
+- `pnpm typecheck && pnpm build` 通过。原生绘制/窗口映射、完整视觉裁剪与 Token 平台投影仍需统一实例验收；未跑新测试。
