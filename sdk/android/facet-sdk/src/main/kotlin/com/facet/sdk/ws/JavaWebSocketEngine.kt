@@ -1,7 +1,7 @@
 package com.facet.sdk.ws
 
 import org.java_websocket.client.WebSocketClient
-import org.java_websocket.drafts.Draft_17
+import org.java_websocket.drafts.Draft_6455
 import org.java_websocket.framing.CloseFrame
 import org.java_websocket.handshake.ServerHandshake
 import java.net.URI
@@ -18,7 +18,7 @@ internal class JavaWebSocketEngine(
         listener: FacetWebSocketEngine.Listener
     ): FacetWebSocketEngine.Connection {
         val uri = URI(url)
-        val client = object : WebSocketClient(uri, Draft_17(), headers, CONNECT_TIMEOUT_MS) {
+        val client = object : WebSocketClient(uri, Draft_6455(), headers, CONNECT_TIMEOUT_MS) {
             override fun onOpen(handshakedata: ServerHandshake?) {
                 listener.onOpen()
             }

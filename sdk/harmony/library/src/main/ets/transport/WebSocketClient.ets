@@ -5,6 +5,7 @@ import { WsRequest, StartLiveViewResult, StopLiveViewResult, OkResult } from './
 import { RequestHandler } from './RequestHandler';
 import { AsyncRequestHandler } from './AsyncRequestHandler';
 import { FacetConfiguration } from '../Configuration';
+import { FacetBuiltinPlugin } from '../plugins/BuiltinPlugin';
 import { StableDeviceId } from '../StableDeviceId';
 import { EventStore, Params } from '../EventStore';
 import { ConnectionToast } from '../ConnectionToast';
@@ -58,6 +59,7 @@ export class WebSocketClient {
     pairCode: string | null,
     relayToken: string | null,
     sdkVersion: number,
+    builtInPlugins: FacetBuiltinPlugin[],
     wsScheme: string | null = null,
     basePath: string | null = null,
   ) {
@@ -71,7 +73,7 @@ export class WebSocketClient {
     this.wsScheme = wsScheme;
     this.basePath = basePath;
     this.requestHandler = new RequestHandler(context, new FacetConfiguration(
-      undefined, undefined, sdkVersion,
+      undefined, undefined, sdkVersion, null, builtInPlugins,
     ), DeviceTouchEmitter.REMOTE_CONTROL_DEMAND);
     this.asyncHandler = new AsyncRequestHandler(
       context,
@@ -208,6 +210,12 @@ export class WebSocketClient {
     // Normal request dispatch
     const request = MessageCodec.decodeRequest(text);
     if (!request) return;
+
+    const rejection = this.requestHandler.rejection(request);
+    if (rejection !== null) {
+      this.ws?.send(rejection);
+      return;
+    }
 
     if (DevicePluginRequestHandler.supports(request.method)) {
       const requestSocket = this.ws;

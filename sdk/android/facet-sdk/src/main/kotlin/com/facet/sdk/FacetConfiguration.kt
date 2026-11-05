@@ -9,4 +9,5 @@ data class FacetConfiguration(
      * Facet never generates this value.
      */
     val applicationDeviceId: String? = null,
+    val builtInPlugins: Set<FacetBuiltinPlugin> = FacetBuiltinPlugin.values().toSet(),
 )

@@ -2,7 +2,7 @@
   "id": "facet.native.android",
   "kind": "native-static-plugin",
   "entry": "facet-sdk",
-  "status": "migrated-awaiting-build-and-device-validation",
+  "status": "compiled-awaiting-device-validation",
   "lifecycle": "App-owned; process hooks require App restart",
   "coreDependency": false
 }

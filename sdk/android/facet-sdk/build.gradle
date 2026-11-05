@@ -7,8 +7,8 @@ group = 'dev.facet'
 version = '1.0.8-SNAPSHOT'
 
 def javaWebSocketGroup = 'org.java-websocket'
-def javaWebSocketArtifact = 'java-websocket'
-def javaWebSocketVersion = '1.3.2'
+def javaWebSocketArtifact = 'Java-WebSocket'
+def javaWebSocketVersion = '1.6.0'
 
 
 
@@ -18,15 +18,7 @@ android {
         externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt' } }
     }
 
-    // JVM TI 检查库走**预编译入仓**（src/main/jniLibs），构建不需要 NDK/CMake。
-    //
-    // 它只在 debuggable 进程里加载，release 宿主里从头到尾用不上（planning/310 §17.35
-    // 实测 `<profileable>` 也打不开这条路），为它要求每台构建机装一套 NDK 代价不对等——
-    // MTL 的 Android SDK 发布流水线正是因为机器上没有 `ndkVersion` 钉的那版而整条挂掉，
-    // 且配置阶段就炸，连 `./gradlew clean` 都跑不过去。
-    //
-    // cpp 源码与 CMakeLists 仍是唯一事实来源；改了之后跑
-    // `node scripts/build/build-paint-inspector.mjs` 重新生成四个 ABI 并一起提交。
+    // JNI 命名空间已变更，不复用旧二进制；显式 -PfacetPaintInspector 才重建。
     defaultConfig {
         if (project.hasProperty('facetPaintInspector')) {
             externalNativeBuild { cmake { arguments "-DFACET_JVMTI_HEADER=${System.getProperty('java.home')}/include/jvmti.h" } }

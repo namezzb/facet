@@ -41,7 +41,7 @@ function fixture() {
     }, close() { events.push('close'); } };
   } });
   const { RequestHandler } = loadArkTs(file, context, cache);
-  const handler = new RequestHandler({}, {}, 'test');
+  const handler = new RequestHandler({}, { builtInPlugins: ['identity', 'capture'] }, 'test');
   const capture = async captureMode => {
     const request = { type: 'request', method: 'getHierarchySnapshot', tag: 1, params: { captureMode } };
     return JSON.parse(await handler.dispatch(request, JSON.stringify(request)));

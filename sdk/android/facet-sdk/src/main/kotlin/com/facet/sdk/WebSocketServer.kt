@@ -183,7 +183,7 @@ internal fun separateViewTextSemantics(
 )
 
 class WebSocketServer(
-    private val context: Context,
+    internal val context: Context,
     private val configuration: FacetConfiguration,
 ) {
     private val eventSenderOwner = "websocket-server:${System.identityHashCode(this)}"
@@ -250,7 +250,7 @@ class WebSocketServer(
     internal var eventSink: ((eventName: String, data: JSONObject) -> Unit)? = null
     internal var binarySink: ((ByteArray) -> Unit)? = null
     @Volatile private var jpegLiveViewSession: JpegLiveViewSession? = null
-    @Volatile private var h264LiveViewSession: LiveViewSession? = null
+    @Volatile internal var h264LiveViewSession: LiveViewSession? = null
     // 内建缺省在 TouchVisualizerPolicy.kt 单点定义（默认 off = 设备端不画）。
     private var touchVisualizerConfig: JSONObject = defaultTouchVisualizerConfig()
 
@@ -528,6 +528,13 @@ class WebSocketServer(
         }
     }
 
+    private val requestPlugins: NativeRequestPlugins by lazy {
+        NativeRequestPlugins(configuration.builtInPlugins, listOf(
+            identityPlugin(), capturePlugin(), inputPlugin(), inspectPlugin(), eventsPlugin(),
+            mediaPlugin(), debugPlugin(), extensionsPlugin(),
+        ))
+    }
+
     internal fun handleText(text: String, sendResponses: (List<String>) -> Unit) {
         try {
             val request = MessageCodec.decodeRequest(text)
@@ -536,9 +543,11 @@ class WebSocketServer(
                 return
             }
 
+            val rejection = requestPlugins.rejection(request)
+            if (rejection != null) { sendResponses(listOf(rejection)); return }
             // 188 §4.5 L2 — 请求闸门：会被弹层干扰的方法执行前先处置一次。
             // 与 iOS SDK / device plane 同语义；规则集为空时短路，不遍历视图树。
-            if (AppAlertWatcher.shouldGate(request.method)) {
+            if (requestPlugins.enabled.contains(FacetBuiltinPlugin.DEBUG) && AppAlertWatcher.shouldGate(request.method)) {
                 runOnMain(Unit) {
                     // 闸门是进程内自发的，只有本端知道 —— server 无从判断，所以自报。
                     AppAlertWatcher.handleIfNeeded("gate") { ActivityTracker.currentActivity()?.window?.decorView }
@@ -604,141 +613,7 @@ class WebSocketServer(
                 }
             }
 
-            sendResponses(listOf(when (request.method) {
-                "getDeviceInfo" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    MessageCodec.getDeviceInfoResultJson(makeDeviceInfo()),
-                )
-                "getScreenshot" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    MessageCodec.getScreenshotResultJson(makeScreenshot()),
-                )
-                "getViewDetail" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    MessageCodec.viewDetailResultJson(handleGetViewDetail(request.params)),
-                )
-                "focusNavigate" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    handleFocusNavigate(request.params),
-                )
-                "rawCommand" -> {
-                    val response = handleRawCommand(request.params)
-                    EventStore.record("facet.rawCommand", mapOf(
-                        "command" to response.optString("command"),
-                        "contentType" to response.optString("contentType"),
-                    ))
-                    MessageCodec.encodeResponse(request.tag, response)
-                }
-                "inputCommand" -> {
-                    val cmdId = request.params?.optJSONObject("command")
-                        ?.optString("inputCommandId")
-                        ?.takeIf { it.isNotBlank() }
-                    interactionMonitor?.setPendingInputCommandId(cmdId)
-                    MessageCodec.encodeResponse(
-                        request.tag,
-                        MessageCodec.inputCommandResultJson(handleInputCommand(request.params)),
-                    )
-                }
-                "selectView" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    handleSelectView(request.params),
-                )
-                "setTouchVisualizer" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    handleSetTouchVisualizer(request.params),
-                )
-                // 只画不注入（planning/243 §4.5）：输入走了设备面（scrcpy）时 SDK 看不到
-                // 那一笔，server 于是另发这一条，让设备端触点不再依赖「输入恰好走 SDK 腿」。
-                "drawTouchVisualizer" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    handleDrawTouchVisualizer(request.params),
-                )
-                // 注入前的「别把接下来这几下当人手」招呼，见 InteractionMonitor.muteDeviceTouch。
-                "setDeviceTouchMute" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    JSONObject().put("ok", true).also {
-                        interactionMonitor?.muteDeviceTouch(request.params?.optLong("durationMs") ?: 0L)
-                    },
-                )
-                "startLiveView" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    MessageCodec.startLiveViewResultJson(makeStartLiveViewResult(request.params)),
-                )
-                "stopLiveView" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    MessageCodec.stopLiveViewResultJson(makeStopLiveViewResult(request.params)),
-                )
-                "updateLiveView" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    handleUpdateLiveView(request.params),
-                )
-                "requestKeyframe" -> {
-                    h264LiveViewSession?.requestKeyframe()
-                    MessageCodec.encodeResponse(
-                        request.tag,
-                        JSONObject().put("ok", true),
-                    )
-                }
-                "getEvents" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    MessageCodec.eventsResultJson(EventStore.list(request.params?.optString("sinceEventId")?.takeIf { it.isNotEmpty() })),
-                )
-                "getAlertWatcher" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    AppAlertWatcher.statePayload(),
-                )
-                "handleAlertWatcher" -> {
-                    // 188 —— 「现在就扫一遍」，给启动前清场用。与闸门共用同一套判别；
-                    // View 操作必须在主线程，所以复用 runOnMain（阻塞式，语义同闸门）。
-                    // trigger 由发起方（server）随请求给：设备只知道「扫一遍」，
-                    // 是清场还是信号确认只有调用方清楚。存进记录，lastHandled 才看得到。
-                    val trigger = request.params?.optString("trigger")?.takeIf { it.isNotEmpty() }
-                    val handled = runOnMain(emptyList<AppAlertHandledRecord>()) {
-                        AppAlertWatcher.handleIfNeeded(trigger) { ActivityTracker.currentActivity()?.window?.decorView }
-                    }
-                    MessageCodec.encodeResponse(
-                        request.tag,
-                        JSONObject().put("handled", JSONArray(handled.map { it.toJson() })),
-                    )
-                }
-                "setAlertWatcher" -> {
-                    val raw = request.params?.optJSONObject("config") ?: request.params ?: JSONObject()
-                    try {
-                        AppAlertWatcher.update(AppAlertWatcherConfig.parse(raw))
-                        MessageCodec.encodeResponse(request.tag, AppAlertWatcher.statePayload())
-                    } catch (e: WatcherSelectorException) {
-                        // 规则非法必须报出来；静默接受会让调用方以为规则生效而实际没有。
-                        MessageCodec.encodeError(request.tag, e.code, e.message)
-                    }
-                }
-                "getPopupShield" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    popupShieldResponse(PopupShieldStore.get(context)),
-                )
-                "setPopupShield" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    popupShieldResponse(handleSetPopupShield(request.params)),
-                )
-                "getWindowSecureBypass" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    windowSecureBypassResponse(),
-                )
-                "setWindowSecureBypass" -> handleSetWindowSecureBypass(request.tag, request.params)
-                "setDesignMode" -> handleSetDesignMode(request.tag, request.params)
-                "hitTestAndHighlightAtPoint" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    handleHitTestAndHighlightAtPoint(request.params),
-                )
-                "devicePluginListCapabilities" -> MessageCodec.encodeResponse(
-                    request.tag,
-                    DevicePluginRuntime.listCapabilities(),
-                )
-                "devicePluginInvoke" -> handleDevicePluginInvoke(request.tag, request.params)
-                "devicePluginCancel" -> handleDevicePluginCancel(request.tag, request.params)
-                "devicePluginSubscribe" -> handleDevicePluginSubscribe(request.tag, request.params)
-                "devicePluginUnsubscribe" -> handleDevicePluginUnsubscribe(request.tag, request.params)
-                else -> MessageCodec.encodeError(request.tag, "E_UNKNOWN_METHOD", "unknown method: ${request.method}")
-            }))
+            sendResponses(listOf(requestPlugins.dispatch(request)))
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             sendResponses(listOf(MessageCodec.encodeError(0, "E_JSON_DECODE", error.message ?: "decode failed")))
@@ -971,7 +846,7 @@ class WebSocketServer(
         )
     }
 
-    private fun makeStartLiveViewResult(params: JSONObject?): StartLiveViewResult =
+    internal fun makeStartLiveViewResult(params: JSONObject?): StartLiveViewResult =
         synchronized(liveViewLifecycleLock) {
             makeStartLiveViewResultLocked(params)
         }
@@ -1069,11 +944,11 @@ class WebSocketServer(
         )
     }
 
-    private fun handleRawCommand(params: JSONObject?): JSONObject {
+    internal fun handleRawCommand(params: JSONObject?): JSONObject {
         return MessageCodec.rawCommandResultJson(params)
     }
 
-    private fun makeStopLiveViewResult(params: JSONObject?): StopLiveViewResult =
+    internal fun makeStopLiveViewResult(params: JSONObject?): StopLiveViewResult =
         synchronized(liveViewLifecycleLock) {
             val sent = stopLiveViewSession()
             removeTimestampOverlay()
@@ -1081,7 +956,7 @@ class WebSocketServer(
             StopLiveViewResult(ok = true, framesSent = sent)
         }
 
-    private fun handleUpdateLiveView(params: JSONObject?): JSONObject =
+    internal fun handleUpdateLiveView(params: JSONObject?): JSONObject =
         synchronized(liveViewLifecycleLock) {
             val ok = h264LiveViewSession?.update(
                 fps = params?.optIntOrNull("fps"),
@@ -1108,19 +983,19 @@ class WebSocketServer(
             JSONObject().put("ok", ok)
         }
 
-    private fun handleSetPopupShield(params: JSONObject?): JSONObject {
+    internal fun handleSetPopupShield(params: JSONObject?): JSONObject {
         val rawConfig = params?.optJSONObject("config") ?: params ?: JSONObject()
         val config = PopupShieldStore.set(context, rawConfig)
         EventStore.record("facet.popupShield.updated", jsonObjectToMap(config))
         return config
     }
 
-    private fun windowSecureBypassResponse(): JSONObject =
+    internal fun windowSecureBypassResponse(): JSONObject =
         JSONObject()
             .put("ok", true)
             .put("enabled", Facet.windowSecureBypassEnabled())
 
-    private fun handleSetWindowSecureBypass(tag: Int, params: JSONObject?): String {
+    internal fun handleSetWindowSecureBypass(tag: Int, params: JSONObject?): String {
         // 只认扁平 `enabled`，与 protocol 的 SetWindowSecureBypassPayload 一致；不收 `{config}`。
         val enabled = (params ?: JSONObject()).opt("enabled") as? Boolean
             ?: return MessageCodec.encodeError(
@@ -1140,7 +1015,7 @@ class WebSocketServer(
      * planning 315：每个 core 持有一份带期限的租约（holder = 那个 core），任何一份还在且有控制连接就开着；
      * 最后一条连接断开即关。
      */
-    private fun handleSetDesignMode(tag: Int, params: JSONObject?): String {
+    internal fun handleSetDesignMode(tag: Int, params: JSONObject?): String {
         val p = params ?: JSONObject()
         val on = p.opt("on") as? Boolean
         val holder = p.opt("holder") as? String
@@ -1153,7 +1028,7 @@ class WebSocketServer(
         return MessageCodec.encodeResponse(tag, JSONObject().put("on", effective))
     }
 
-    private fun handleSetTouchVisualizer(params: JSONObject?): JSONObject {
+    internal fun handleSetTouchVisualizer(params: JSONObject?): JSONObject {
         val config = params?.optJSONObject("config") ?: params ?: JSONObject()
         touchVisualizerConfig = config
         val enabled = config.optBoolean("enabled", true)
@@ -1178,7 +1053,7 @@ class WebSocketServer(
      * 如实回 `drawn`：拿不到前台 Activity（App 刚切后台）就是画不出来，
      * 按 mode 推断会让 server 以为画过了 —— 与 `drawDeviceTouch` 同一个理由。
      */
-    private fun handleDrawTouchVisualizer(params: JSONObject?): JSONObject {
+    internal fun handleDrawTouchVisualizer(params: JSONObject?): JSONObject {
         val command = params?.optJSONObject("command")
             ?: return JSONObject().put("ok", false).put("error", "command required")
         val source = params.optString("source").ifEmpty { "agent" }
@@ -1190,7 +1065,7 @@ class WebSocketServer(
         return JSONObject().put("ok", true).put("drawn", drawn)
     }
 
-    private fun handleSelectView(params: JSONObject?): JSONObject {
+    internal fun handleSelectView(params: JSONObject?): JSONObject {
         val oid = selectOid(params)
         val result = runOnMain(defaultValue = JSONObject().put("ok", false).put("error", "main thread timeout")) {
             val activity = ActivityTracker.currentActivity()
@@ -1230,7 +1105,7 @@ class WebSocketServer(
         return result
     }
 
-    private fun handleHitTestAndHighlightAtPoint(params: JSONObject?): JSONObject {
+    internal fun handleHitTestAndHighlightAtPoint(params: JSONObject?): JSONObject {
         val pointObj = params?.optJSONObject("point")
         val x = pointObj?.optDouble("x", Double.NaN) ?: Double.NaN
         val y = pointObj?.optDouble("y", Double.NaN) ?: Double.NaN
@@ -1381,7 +1256,7 @@ class WebSocketServer(
         }, durationMs)
     }
 
-    private fun handleGetViewDetail(params: JSONObject?): DisplayItem? {
+    internal fun handleGetViewDetail(params: JSONObject?): DisplayItem? {
         val oid = selectOid(params) ?: return null
         return runOnMain(defaultValue = null as DisplayItem?) {
             val activity = ActivityTracker.currentActivity() ?: return@runOnMain null
@@ -1435,7 +1310,7 @@ class WebSocketServer(
         return messages
     }
 
-    private fun handleDevicePluginCancel(tag: Int, params: JSONObject?): String {
+    internal fun handleDevicePluginCancel(tag: Int, params: JSONObject?): String {
         val requestId = params?.optString("requestId", "") ?: ""
         return try {
             DevicePluginRuntime.cancelInvocation(requestId)
@@ -1455,7 +1330,7 @@ class WebSocketServer(
         }
     }
 
-    private fun handleDevicePluginSubscribe(tag: Int, params: JSONObject?): String {
+    internal fun handleDevicePluginSubscribe(tag: Int, params: JSONObject?): String {
         val capabilityId = params?.optString("capabilityId", "") ?: ""
         return try {
             val eventsArr = params?.optJSONArray("events")
@@ -1485,7 +1360,7 @@ class WebSocketServer(
         }
     }
 
-    private fun handleDevicePluginUnsubscribe(tag: Int, params: JSONObject?): String {
+    internal fun handleDevicePluginUnsubscribe(tag: Int, params: JSONObject?): String {
         val subscriptionId = params?.optString("subscriptionId", "") ?: ""
         return try {
             DevicePluginRuntime.unsubscribe(subscriptionId)
@@ -1505,7 +1380,7 @@ class WebSocketServer(
         }
     }
 
-    private fun handleDevicePluginInvoke(tag: Int, params: JSONObject?): String {
+    internal fun handleDevicePluginInvoke(tag: Int, params: JSONObject?): String {
         val capabilityId = params?.optString("capabilityId", "") ?: ""
         val method = params?.optString("method", "") ?: ""
         val payload = params?.optJSONObject("payload") ?: JSONObject()
@@ -1549,7 +1424,7 @@ class WebSocketServer(
         }
     }
 
-    private fun popupShieldResponse(config: JSONObject): JSONObject =
+    internal fun popupShieldResponse(config: JSONObject): JSONObject =
         JSONObject()
             .put("ok", true)
             .put("config", config)
@@ -1583,7 +1458,7 @@ class WebSocketServer(
         return AndroidBase64.encodeToString(digest, AndroidBase64.NO_WRAP)
     }
 
-    private fun makeDeviceInfo(): GetDeviceInfoResult {
+    internal fun makeDeviceInfo(): GetDeviceInfoResult {
         val density = hostDensity()
         // planning/208：这里必须是**显示屏**尺寸。过去 API 30+ 报的是 app 窗口，窗口化时宿主侧
         // 把它当显示屏用，于是 LiveView 黑边 / 点击偏移 / 快照拉伸。
@@ -1631,7 +1506,7 @@ class WebSocketServer(
         return windowFrameDp(location, keyRoot.width, keyRoot.height, density)
     }
 
-    private fun makeScreenshot(): GetScreenshotResult =
+    internal fun makeScreenshot(): GetScreenshotResult =
         runOnMain(GetScreenshotResult(base64 = "", width = 0, height = 0, format = "png")) {
             val activity = ActivityTracker.currentActivity() ?: return@runOnMain GetScreenshotResult(
                 base64 = "",
@@ -2023,7 +1898,7 @@ class WebSocketServer(
     private fun windowType(root: View): Int? =
         (root.layoutParams as? android.view.WindowManager.LayoutParams)?.type
 
-    private fun handleInputCommand(params: org.json.JSONObject?): InputCommandResult {
+    internal fun handleInputCommand(params: org.json.JSONObject?): InputCommandResult {
         val command = params?.optJSONObject("command") ?: params ?: return InputCommandResult(success = false, guardPassed = false)
         val kind = command.optString("kind", "")
         val textConnection = AtomicReference<InputConnection?>(null)
@@ -2986,7 +2861,7 @@ class WebSocketServer(
      * dpadDown 使列表滚动加载后再试。触屏设备/目标已是焦点 → 立即成功。
      * 全程公开 API（dispatchKeyEvent/focusSearch/requestFocus），无窗口状态修改。
      */
-    private fun handleFocusNavigate(params: JSONObject?): JSONObject {
+    internal fun handleFocusNavigate(params: JSONObject?): JSONObject {
         /*
          * 寻址用 **runtimeId**，不是 contentDescription（planning/301 §10.2）。
          *
@@ -3852,7 +3727,7 @@ class WebSocketServer(
         }
     }
 
-    private fun <T> runOnMain(defaultValue: T, timeoutMs: Long = 2_000L, block: () -> T): T {
+    internal fun <T> runOnMain(defaultValue: T, timeoutMs: Long = 2_000L, block: () -> T): T {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             return block()
         }

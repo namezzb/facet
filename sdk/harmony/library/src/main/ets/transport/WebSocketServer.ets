@@ -526,6 +526,12 @@ export class WebSocketServer {
       return;
     }
 
+    const rejection = this.requestHandler.rejection(request);
+    if (rejection !== null) {
+      this.sendText(client, rejection);
+      return;
+    }
+
     if (DevicePluginRequestHandler.supports(request.method)) {
       DevicePluginRequestHandler.handle(request, text, this.devicePluginOwner(client.clientId)).then((response: string) => {
         this.sendText(client, response);
@@ -543,14 +549,6 @@ export class WebSocketServer {
     if (request.method === 'startLiveView' || request.method === 'stopLiveView' ||
       request.method === 'updateLiveView' || request.method === 'requestKeyframe') {
       this.handleLiveViewMethod(client, request, text);
-      return;
-    }
-
-    // hitTestAndHighlightAtPoint handled inline (needs UI context)
-    if (request.method === 'hitTestAndHighlightAtPoint') {
-      const params = MessageCodec.requestParams(text);
-      const result = this.requestHandler.handleHitTestAndHighlight(params);
-      this.sendText(client, MessageCodec.encodeResponse(request.tag, result));
       return;
     }
 

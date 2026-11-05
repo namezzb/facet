@@ -29,6 +29,7 @@ object Facet {
     }
 
     private val server = AtomicReference<WebSocketServer?>()
+    private var installedBuiltinPlugins: Set<FacetBuiltinPlugin>? = null
     private var activeConfiguration: FacetConfiguration? = null
     private val localConfigurationState = LocalConfigurationState()
 
@@ -63,20 +64,25 @@ object Facet {
         // 都把「在 attachBaseContext 里调 init」当成受支持的写法——不兜住这个 null，
         // Kotlin 给平台类型插的非空检查会在下一行直接 NPE，宿主表现为 App 起不来
         // （实测 TAS-AN00：`Unable to instantiate application … NullPointerException`）。
+        val selected = configuration.builtInPlugins.toSet() + FacetBuiltinPlugin.IDENTITY
+        check(installedBuiltinPlugins == null || installedBuiltinPlugins == selected) {
+            "Changing native plugins requires an App restart"
+        }
+        installedBuiltinPlugins = selected
         val appContext = context.applicationContext ?: context
-        com.facet.sdk.paint.AndroidPaintInspector.initialize(appContext)
-        localConfigurationState.record(configuration)
+        if (selected.contains(FacetBuiltinPlugin.CAPTURE)) com.facet.sdk.paint.AndroidPaintInspector.initialize(appContext)
+        localConfigurationState.record(configuration.copy(builtInPlugins = selected))
         ActivityTracker.install(appContext)
-        com.facet.sdk.webview.WebViewSupport.installDefault()
-        VirtualViewCollectorInstaller.installDefault(appContext)
+        if (selected.contains(FacetBuiltinPlugin.WEBVIEW)) com.facet.sdk.webview.WebViewSupport.installDefault()
+        if (selected.contains(FacetBuiltinPlugin.FRAMEWORKS)) VirtualViewCollectorInstaller.installDefault(appContext)
         if (server.get() != null && activeConfiguration == configuration) {
             Log.i("FacetSDK", "init skipped; already running portRange=${configuration.portStart}-${configuration.portEnd}")
             return
         }
 
         Log.i("FacetSDK", "init portRange=${configuration.portStart}-${configuration.portEnd}")
-        val next = WebSocketServer(appContext, configuration)
-        val monitor = InteractionMonitor(
+        val next = WebSocketServer(appContext, configuration.copy(builtInPlugins = selected))
+        val monitor = if (selected.contains(FacetBuiltinPlugin.EVENTS)) InteractionMonitor(
             onInteraction = { payload -> next.broadcastEvent("userInteraction", payload) },
             // 用 DevicePluginRuntime 的统一 fan-out，**不要**直接 next.broadcastEvent：
             // 后者只发给「连进来」的客户端（gateway 经 adb forward 那条）。而 Android 的
@@ -99,7 +105,7 @@ object Facet {
                 // 如实上报画没画：server 据此决定要不要再推给 Web，画不了时不会静默丢掉。
                 DevicePluginRuntime.broadcastTransportEvent("deviceTouch", payload.put("drawn", drawn))
             },
-        )
+        ) else null
         next.interactionMonitor = monitor
         server.getAndSet(next)?.stop()
         activeConfiguration = configuration
@@ -109,9 +115,9 @@ object Facet {
         ActivityTracker.onActivityResumedCallback = { activity ->
             server.get()?.interactionMonitor?.start(activity)
             // 188 §4.4 L1 —— 失焦信号。串在既有回调里，不另抢一份。
-            AlertSignalEmitter.onActivityResumed(activity)
+            if (selected.contains(FacetBuiltinPlugin.DEBUG)) AlertSignalEmitter.onActivityResumed(activity)
             // planning/335 P3 —— 界面树变化信号，让服务端 wait 由定时抓帧改为变化唤醒。
-            ViewTreeChangeEmitter.onActivityResumed(activity)
+            if (selected.contains(FacetBuiltinPlugin.EVENTS)) ViewTreeChangeEmitter.onActivityResumed(activity)
         }
         EventStore.record(
             "facet.sdk.started",
@@ -145,6 +151,10 @@ object Facet {
     internal fun resumeLocal(context: Context) {
         init(context, localConfigurationState.current())
     }
+
+    @Synchronized
+    internal fun currentBuiltinPlugins(): Set<FacetBuiltinPlugin> =
+        installedBuiltinPlugins?.toSet() ?: FacetBuiltinPlugin.values().toSet()
 
     /** Latest business-side device identifier supplied by the integrating App. */
     @Synchronized

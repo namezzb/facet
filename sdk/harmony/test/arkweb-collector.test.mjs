@@ -9,6 +9,7 @@ const host = { x: 30, y: 50, width: 200, height: 300 };
 
 test('registered ArkWeb data maps CSS geometry into its host and preserves explicit input state', async () => {
   const { ArkWebCollector: collector } = loadArkTs(url);
+  collector.setEnabled(true);
   const cleanup = collector.register('web', { getWebId: () => 1, runJavaScript: async () => JSON.stringify(payload) });
   await collector.prefetch();
   const item = collector.subtree('web', host, 2)[0];
@@ -20,6 +21,7 @@ test('registered ArkWeb data maps CSS geometry into its host and preserves expli
 
 test('controller identity changes and late unregistration cannot graft stale DOM', async () => {
   const { ArkWebCollector: collector } = loadArkTs(url);
+  collector.setEnabled(true);
   let webId = 1;
   const controller = { getWebId: () => webId, runJavaScript: async () => JSON.stringify(payload) };
   const oldCleanup = collector.register('web', controller);
@@ -30,6 +32,7 @@ test('controller identity changes and late unregistration cannot graft stale DOM
 
 test('re-registering the same controller reuses its identity space instead of burning a namespace slot', async () => {
   const { ArkWebCollector: collector } = loadArkTs(url);
+  collector.setEnabled(true);
   const controller = { getWebId: () => 1, runJavaScript: async () => JSON.stringify(payload) };
   collector.register('web', controller);
   await collector.prefetch();
@@ -43,6 +46,7 @@ test('re-registering the same controller reuses its identity space instead of bu
 
 test('multiple controllers have disjoint DOM identities and duplicate host ids are rejected', async () => {
   const { ArkWebCollector: collector } = loadArkTs(url);
+  collector.setEnabled(true);
   const make = id => ({ getWebId: () => id, runJavaScript: async () => JSON.stringify(payload) });
   collector.register('a', make(1)); collector.register('b', make(2));
   assert.throws(() => collector.register('a', make(3)), /already registered/);
@@ -52,6 +56,7 @@ test('multiple controllers have disjoint DOM identities and duplicate host ids a
 
 test('CSS hidden box keeps self-only visibility and its visible descendant', async () => {
   const { ArkWebCollector: collector } = loadArkTs(url);
+  collector.setEnabled(true);
   const page = { ...payload, root: { ...root, visibility: 'hidden', children: [{ ...root, id: 2, visibility: 'visible' }] } };
   collector.register('visibility', { getWebId: () => 5, runJavaScript: async () => JSON.stringify(page) });
   await collector.prefetch();
@@ -65,6 +70,7 @@ test('walk.js 发的长按/选中/滚动状态照样搬过来，不因平台而�
   // 字段，这里此前只搬了 5 个（click/en/foc/focusable/editable），于是同一个网页在两端
   // 得到的 ViewState 不同 —— longClick / selected / scrollable / scrollDirection 全丢。
   const { ArkWebCollector: collector } = loadArkTs(url);
+  collector.setEnabled(true);
   const node = {
     id: 1, tag: 'div', x: 0, y: 0, w: 100, h: 100, children: [],
     lclick: true, sel: true, scrollable: true, sd: 'horizontal',
@@ -83,6 +89,7 @@ test('walk.js 发的长按/选中/滚动状态照样搬过来，不因平台而�
 
 test('walk.js 没发的状态保持未采集，不补成 false（314 §3.1）', async () => {
   const { ArkWebCollector: collector } = loadArkTs(url);
+  collector.setEnabled(true);
   const node = { id: 1, tag: 'div', x: 0, y: 0, w: 100, h: 100, children: [] };
   collector.register('bare', {
     getWebId: () => 8,

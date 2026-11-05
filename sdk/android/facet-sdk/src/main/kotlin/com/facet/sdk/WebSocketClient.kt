@@ -55,7 +55,7 @@ internal class WebSocketClient(
     var isConnected: Boolean = false
         private set
 
-    private val handler = WebSocketServer(context, FacetConfiguration(sdkVersion = sdkVersion)).also {
+    private val handler = WebSocketServer(context, FacetConfiguration(sdkVersion = sdkVersion, builtInPlugins = Facet.currentBuiltinPlugins())).also {
         it.eventSink = ::broadcastEvent
         it.binarySink = ::sendBinary
     }

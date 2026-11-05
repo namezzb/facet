@@ -16,6 +16,7 @@ import { DeviceTouchEmitter } from './DeviceTouchEmitter';
 import { ViewTreeChangeEmitter } from './ViewTreeChangeEmitter';
 import { DevicePluginRuntime } from './DevicePluginRuntime';
 import { WindowSecureBypass } from './WindowSecureBypass';
+import { FacetBuiltinPlugin, normalizeBuiltinPlugins } from './plugins/BuiltinPlugin';
 
 interface AppStateCallback {
   onApplicationForeground: () => void;
@@ -26,6 +27,7 @@ export class Facet {
   private static server: WebSocketServer | null = null;
   private static currentContext: Context | null = null;
   private static currentConfig: FacetConfiguration | null = null;
+  private static installedBuiltinPlugins: FacetBuiltinPlugin[] | null = null;
   private static mainWindow: window.Window | null = null;
   private static windowStage: window.WindowStage | null = null;
   private static lifecycleInstalled: boolean = false;
@@ -36,9 +38,9 @@ export class Facet {
     WindowSecureBypass.configure(() => Facet.mainWindow);
     windowStage.getMainWindow().then((win: window.Window) => {
       Facet.mainWindow = win;
-      DeviceTouchEmitter.bindWindow(win);
-      ViewTreeChangeEmitter.bindWindow(win);
-      WindowSecureBypass.windowChanged();
+      if (Facet.pluginEnabled(FacetBuiltinPlugin.DEBUG)) DeviceTouchEmitter.bindWindow(win);
+      if (Facet.pluginEnabled(FacetBuiltinPlugin.EVENTS)) ViewTreeChangeEmitter.bindWindow(win);
+      if (Facet.pluginEnabled(FacetBuiltinPlugin.DEBUG)) WindowSecureBypass.windowChanged();
     });
     // 连接浮层的两件事在这儿注入：去哪儿弹、点「断开连接」做什么。
     // 方向只能是 Facet → ConnectionToast —— 反过来 import 会成环，
@@ -110,23 +112,36 @@ export class Facet {
   }
 
   static async start(context: Context, configuration: FacetConfiguration = new FacetConfiguration()): Promise<void> {
+    const selected = normalizeBuiltinPlugins(configuration.builtInPlugins);
+    if (Facet.installedBuiltinPlugins !== null && Facet.installedBuiltinPlugins.join(',') !== selected.join(',')) {
+      throw new Error('Changing native plugins requires an App restart');
+    }
+    Facet.installedBuiltinPlugins = selected;
+    const effective = new FacetConfiguration(configuration.portStart, configuration.portEnd,
+      configuration.sdkVersion, configuration.applicationDeviceId, selected);
     await StableDeviceId.get(context);
-    await PopupShieldStore.init(context);
+    if (selected.indexOf(FacetBuiltinPlugin.DEBUG) >= 0) await PopupShieldStore.init(context);
 
     if (Facet.server) {
       Facet.server.stop();
     }
 
     Facet.currentContext = context;
-    Facet.currentConfig = configuration;
-    DevicePluginRuntime.configureEventSender(
-      (eventName: string, data: Object) => { Facet.emitSdkEvent(eventName, data); },
-    );
-    ViewTreeChangeEmitter.configure(
-      (eventName: string, data: Object) => { Facet.emitSdkEvent(eventName, data); },
-    );
-    if (Facet.mainWindow) ViewTreeChangeEmitter.bindWindow(Facet.mainWindow);
-    const server = new WebSocketServer(context, configuration);
+    Facet.currentConfig = effective;
+    ArkWebCollector.setEnabled(Facet.pluginEnabled(FacetBuiltinPlugin.WEBVIEW));
+    if (Facet.pluginEnabled(FacetBuiltinPlugin.EXTENSIONS)) {
+      DevicePluginRuntime.configureEventSender(
+        (eventName: string, data: Object) => { Facet.emitSdkEvent(eventName, data); },
+      );
+    }
+    if (Facet.pluginEnabled(FacetBuiltinPlugin.EVENTS)) {
+      ViewTreeChangeEmitter.configure(
+        (eventName: string, data: Object) => { Facet.emitSdkEvent(eventName, data); },
+      );
+      if (Facet.mainWindow) ViewTreeChangeEmitter.bindWindow(Facet.mainWindow);
+    }
+    if (Facet.pluginEnabled(FacetBuiltinPlugin.DEBUG) && Facet.mainWindow) DeviceTouchEmitter.bindWindow(Facet.mainWindow);
+    const server = new WebSocketServer(context, effective);
     Facet.server = server;
     await server.start();
 
@@ -139,6 +154,7 @@ export class Facet {
 
     // Also try to reconnect remote if a persisted config exists
     const remote = RemoteConnectionManager.getInstance(context);
+    remote.configureBuiltinPlugins(selected);
     remote.setFallbackToLocal(() => {
       // If remote fails, local is already running — nothing to do
     });
@@ -146,6 +162,10 @@ export class Facet {
 
     // WS server 仍然冷启；人手触摸只在 Core/Gateway 下发真实消费 demand 后，绑定宿主
     // 已有根 FrameNode 的事件回调。它不创建 Overlay，不改变 NavDestination 生命周期。
+  }
+
+  private static pluginEnabled(id: FacetBuiltinPlugin): boolean {
+    return Facet.currentConfig !== null && Facet.installedBuiltinPlugins !== null && Facet.installedBuiltinPlugins.indexOf(id) >= 0;
   }
 
   static stop(): void {
@@ -194,8 +214,8 @@ export class Facet {
         onApplicationForeground(): void {
           Facet.currentAppState = 'foreground';
           Facet.server?.resumeFromBackground();
-          DeviceTouchEmitter.setApplicationActive(true);
-          WindowSecureBypass.setApplicationActive(true);
+          if (Facet.pluginEnabled(FacetBuiltinPlugin.DEBUG)) DeviceTouchEmitter.setApplicationActive(true);
+          if (Facet.pluginEnabled(FacetBuiltinPlugin.DEBUG)) WindowSecureBypass.setApplicationActive(true);
           EventStore.shared().record('facet.lifecycle',
             Params.of('phase', 'foreground').and('source', 'onApplicationForeground'));
         },
@@ -203,8 +223,8 @@ export class Facet {
           Facet.currentAppState = 'background';
           // 后台不占端口：多个集成了 SDK 的 App 才能在同一台设备上共存（见 WebSocketServer.suspendForBackground）。
           Facet.server?.suspendForBackground();
-          DeviceTouchEmitter.setApplicationActive(false);
-          WindowSecureBypass.setApplicationActive(false);
+          if (Facet.pluginEnabled(FacetBuiltinPlugin.DEBUG)) DeviceTouchEmitter.setApplicationActive(false);
+          if (Facet.pluginEnabled(FacetBuiltinPlugin.DEBUG)) WindowSecureBypass.setApplicationActive(false);
           EventStore.shared().record('facet.lifecycle',
             Params.of('phase', 'background').and('source', 'onApplicationBackground'));
         },

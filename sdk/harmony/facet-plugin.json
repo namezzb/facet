@@ -2,7 +2,7 @@
   "id": "facet.native.harmony",
   "kind": "native-static-plugin",
   "entry": "library/Index.ets",
-  "status": "migrated-awaiting-build-and-device-validation",
+  "status": "compiled-awaiting-device-validation",
   "lifecycle": "App-owned; process hooks require App restart",
   "coreDependency": false
 }

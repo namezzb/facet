@@ -20,6 +20,13 @@ export class ArkWebCollector {
   private static bindings: Map<string, WebBinding> = new Map<string, WebBinding>();
   private static namespace: number = 0;
   private static generation: number = 0;
+  private static enabled: boolean = false;
+
+  static setEnabled(enabled: boolean): void {
+    ArkWebCollector.enabled = enabled;
+    ArkWebCollector.generation += 1;
+    ArkWebCollector.bindings.forEach((binding: WebBinding): void => { binding.result = null; });
+  }
 
   static register(id: string, controller: webview.WebviewController): () => void {
     if (!id.trim()) throw new Error('ArkWeb inspector id is required');
@@ -46,6 +53,7 @@ export class ArkWebCollector {
   }
 
   static async prefetch(): Promise<void> {
+    if (!ArkWebCollector.enabled) return;
     const generation = ++ArkWebCollector.generation;
     const deadline = Date.now() + 1500;
     const tasks: Promise<void>[] = [];
@@ -72,6 +80,7 @@ export class ArkWebCollector {
   }
 
   static subtree(id: string, host: RectPayload, density: number): DisplayItem[] | null {
+    if (!ArkWebCollector.enabled) return null;
     const binding = ArkWebCollector.bindings.get(id);
     const result = binding?.result;
     if (!binding || !result || density <= 0) return null;
@@ -91,6 +100,7 @@ export class ArkWebCollector {
   }
 
   static domEvidence(id: string, host: RectPayload, density: number, context?: UIContext): Record<string, Object> | undefined {
+    if (!ArkWebCollector.enabled) return undefined;
     const binding = ArkWebCollector.bindings.get(id);
     const raw = binding?.result?.['paintScene'] as Record<string, Object> | undefined;
     if (!binding || !raw || density <= 0) return undefined;

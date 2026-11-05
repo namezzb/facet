@@ -4,6 +4,7 @@ import { CLOSE_USER_DISCONNECTED, WebSocketClient } from './WebSocketClient';
 import { EventStore, Params } from '../EventStore';
 import { ConnectionToast } from '../ConnectionToast';
 import { SecureTokenStore } from './SecureTokenStore';
+import { FacetBuiltinPlugin, allBuiltinPlugins, normalizeBuiltinPlugins } from '../plugins/BuiltinPlugin';
 
 const PREFS_NAME = 'facet_remote_connection';
 const KEY_HOST = 'host';
@@ -60,6 +61,11 @@ export class RemoteConnectionManager {
 
   private context: Context;
   private client: WebSocketClient | null = null;
+  private builtInPlugins: FacetBuiltinPlugin[] = allBuiltinPlugins();
+
+  configureBuiltinPlugins(selected: FacetBuiltinPlugin[]): void {
+    this.builtInPlugins = normalizeBuiltinPlugins(selected);
+  }
   private expiryTimer: number = -1;
   private connectTimeoutTimer: number = -1;
   private onFallbackToLocal: (() => void) | null = null;
@@ -194,6 +200,7 @@ export class RemoteConnectionManager {
       config.pairCode,
       config.relayToken,
       1,
+      this.builtInPlugins,
       config.wsScheme,
       config.basePath,
     );

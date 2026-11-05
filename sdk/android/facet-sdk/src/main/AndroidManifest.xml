@@ -5,11 +5,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
 
     <application>
-        <provider
-            android:name=".FacetInitProvider"
-            android:authorities="${applicationId}.facet-init"
-            android:exported="false" />
-
+        <!-- Host calls Facet.init with its selected plugins. Auto-init is opt-in. -->
         <activity
             android:name=".MediaProjectionActivity"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"

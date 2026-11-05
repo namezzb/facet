@@ -43,9 +43,9 @@
 | P23 | 插件分发：安装/更新/审批/回滚、懒激活、Panel/overlay、secret/fetch/存储 | 待实现 |
 | P24 | 远程：device-host/client、Hub/relay、共享、认证与所有权 | 待实现 |
 | P25 | 运维：依赖准备、版本目录、升级预检/维护/恢复、主机升级、guides | 待实现 |
-| N01 | Android SDK：原生采集/输入/截图/生命周期、业务中立扩展点 | 已迁源码；原生拆分/构建/设备验收待完成 |
-| N02 | iOS SDK：原生采集/输入/截图/生命周期、业务中立扩展点 | 已迁源码；原生拆分/构建/设备验收待完成 |
-| N03 | Harmony SDK：ArkUI/窗口/输入/截图、业务中立扩展点 | 已迁源码；原生拆分/构建/设备验收待完成 |
+| N01 | Android SDK：原生采集/输入/截图/生命周期、业务中立扩展点 | 请求插件已接线、AAR 编译通过；后端抽离/设备验收待完成 |
+| N02 | iOS SDK：原生采集/输入/截图/生命周期、业务中立扩展点 | 领域请求插件已接线、Simulator 编译通过；资源抽离/设备验收待完成 |
+| N03 | Harmony SDK：ArkUI/窗口/输入/截图、业务中立扩展点 | 领域请求插件已接线、HAR 编译通过；异步后端抽离/设备验收待完成 |
 | N04 | 框架采集：WebView/Flutter/Compose/SwiftUI/自绘，分别记录平台覆盖 | 已迁源码；原生拆分/构建/设备验收待完成 |
 | B01 | 外部业务适配：OneArch/网络/Mock/埋点/路由/任务平台，真实业务独立 E2E | 待实现 |
 
@@ -154,3 +154,11 @@
 - 证据读写接受 pt/dp/vp，Android paint/render 事实按原生缩放规则解析。已有 smoke/测试入口跟随重命名，未执行测试。
 - 输入守卫扩展至 Android 原生 runtimeId，语义动作沿用同一契约；Harmony SDK 手势是显式 stub，继续拒绝，等待设备面 provider，未伪造输入可用。
 - `pnpm typecheck && pnpm build` 通过。Android/Harmony 真端采集与 Android 输入、复杂窗口/框架坐标统一留待实例验证。
+
+### N01 / N03 · Android / Harmony 原生请求插件
+
+- Android 将同步请求表拆成八个插件，Harmony 将领域处理器移入 identity/capture/inspect/events/debug 五个插件；异步 capture/input/media/extensions 入口共用同一启用检查。getBuiltinPlugins 返回归属与状态，停用方法明确 E_PLUGIN_DISABLED。
+- 两端配置支持 builtInPlugins，identity 固定保留；本地与反连保持同一选择，冷配置复制保存，同进程更换需重启 App。WebView、事件和调试 hook 按需接入。Android 默认改为宿主显式 Facet.init，避免自动 ContentProvider 抢先固定全量 profile。
+- Android 私有 WebSocket 坐标改为公开 Java-WebSocket 1.6.0 / RFC6455；Harmony 使用仓内 interface。既有测试仅同步路径和初始化配置，本批没有执行测试。
+- 验证：pnpm typecheck + build、JDK 11 / Gradle 6.8.3 assembleDebug、DevEco hvigorw assembleHar 均通过。Android JNI 未启用；Harmony HAR 有仓内依赖打包提示；未装机、未跑设备动作、反连/TLS 或回归。
+- 后续：Android 后端函数仍在 WebSocketServer，三端媒体与异步资源继续抽离；Harmony 原有输入 stub、部分截图/调试占位不计为已实现。统一设备与回归验证后置。

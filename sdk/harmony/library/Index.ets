@@ -1,5 +1,6 @@
 export { Facet } from './src/main/ets/Facet';
 export { FacetConfiguration, FacetPorts } from './src/main/ets/Configuration';
+export { FacetBuiltinPlugin } from './src/main/ets/plugins/BuiltinPlugin';
 export { EventStore, Params, ParamEntry } from './src/main/ets/EventStore';
 export { StableDeviceId } from './src/main/ets/StableDeviceId';
 export { DeviceModel } from './src/main/ets/DeviceModel';
