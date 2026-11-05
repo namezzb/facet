@@ -1,0 +1,30 @@
+import { deviceManagement, type DeviceOperationRequest, type DeviceTarget } from '../../contracts/device-management.js';
+import type { PlatformKind } from '../../contracts/platform.js';
+import { toolCatalog } from '../../contracts/tools.js';
+import type { PluginDefinition } from '../../runtime/contracts.js';
+
+const text = { type: 'string', minLength: 1, maxLength: 1024 };
+const target = { type: 'object', properties: { platform: { enum: ['android', 'harmony', 'ios-simulator'] }, serial: text }, required: ['platform', 'serial'], additionalProperties: false };
+const object = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object' as const, properties, required, additionalProperties: false });
+const operation = { oneOf: [
+  object({ kind: { const: 'launch' }, bundleId: text, activity: text, abilityName: text, args: { type: 'array', items: { type: 'string', maxLength: 4096 }, maxItems: 64 } }, ['kind', 'bundleId']),
+  object({ kind: { enum: ['stop', 'uninstall'] }, bundleId: text }, ['kind', 'bundleId']),
+  object({ kind: { const: 'install' }, path: text, sha256: { type: 'string', pattern: '^[a-fA-F0-9]{64}$' } }, ['kind', 'path']),
+  object({ kind: { enum: ['wake', 'sleep'] } }, ['kind']),
+  object({ kind: { const: 'rotate' }, orientation: { enum: ['portrait', 'landscape'] } }, ['kind', 'orientation']),
+] };
+
+export function deviceManagementToolsPlugin(platform: PlatformKind, enableControl = false): PluginDefinition {
+  return {
+    id: `builtin.tools-device-management-${platform}`, title: `${platform} App 管理工具`, description: '同一工具契约连接 CLI/MCP，写操作需要本机使用权。',
+    provides: [], requires: [toolCatalog, deviceManagement[platform]],
+    load: async () => ({ activate(ctx) {
+      const service = ctx.use(deviceManagement[platform]); const prefix = platform.replaceAll('-', '_');
+      ctx.use(toolCatalog).register([
+        { name: `facet_${prefix}_target`, description: '取得平台 serial 对应的 authorityTarget；不能用 SDK 租约替代。USB/网络别名与 SDK ID 尚未自动归并。', inputSchema: object({ target }, ['target']), annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }, run: a => service.target(a.target as DeviceTarget) },
+        { name: `facet_${prefix}_apps`, description: '列出应用与可选版本；Harmony 基础列表含系统包，Simulator 系统项仅主屏名单。', inputSchema: object({ target, withVersion: { type: 'boolean' }, includeSystem: { type: 'boolean' } }, ['target']), annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }, run: (a, signal) => service.apps(a.target as DeviceTarget, { signal, withVersion: a.withVersion === true, includeSystem: a.includeSystem === true }) },
+        ...(enableControl ? [{ name: `facet_${prefix}_manage`, description: '执行一次安装/卸载/启动/停止/唤醒/休眠/旋转。需 task 与平台 target 的 lease；无自动重试或请求去重。acknowledged 仅表示命令返回，unknown 必须先核对设备状态。', inputSchema: object({ target, task: object({ id: text, token: text }, ['id', 'token']), lease: { type: 'object' }, operation }, ['target', 'task', 'lease', 'operation']), annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true }, run: (a: Record<string, unknown>, signal: AbortSignal) => service.perform(a as unknown as DeviceOperationRequest, { signal }) }] : []),
+      ], ctx.signal);
+    } }),
+  };
+}

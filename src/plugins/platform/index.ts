@@ -10,7 +10,7 @@ export function platformPlugin(platform: PlatformKind): PluginDefinition {
     provides: [platformDiscovery[platform]], requires: [],
     load: async () => {
       const [{ PlatformProcesses }, adb, hdc, simctl] = await Promise.all([
-        import('./process.js'), import('./adb.js'), import('./hdc.js'), import('./simctl.js'),
+        import('../../adapters/platform/process.js'), import('../../adapters/platform/adb.js'), import('../../adapters/platform/hdc.js'), import('../../adapters/platform/simctl.js'),
       ]);
       return { activate(ctx) {
         const processes = new PlatformProcesses(ctx.signal);

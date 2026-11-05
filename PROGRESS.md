@@ -26,8 +26,8 @@
 | P06 | 使用权：claim/release、续租/fence、任务所有权、排队/观众 | 实例通过：共享本机目录；执行端 fence 待原生/远程插件 |
 | P07 | 动作：语义定位、重验证、输入/按键/焦点、等待、取消、回执与结果未知 | 迁移中：原生输入已接线，待统一验证 |
 | P08 | 发现与能力：USB/网络/配对、多 App 关联、readiness、健康、doctor | 三平台清单/工具 doctor 已接线；配对/SDK 发现等待实现，统一验证后置 |
-| P09 | App 生命周期：安装/卸载/启动/停止/列表、包源、校验 | 待实现 |
-| P10 | 设备与窗口：唤醒/旋转/重启/折叠/窗口/TV 焦点等平台能力 | 待实现 |
+| P09 | App 生命周期：安装/卸载/启动/停止/列表、包源、校验 | Android/Harmony/Simulator 基础命令和本地制品校验已接线，统一验证后置；真机 iOS/远程包源等待迁 |
+| P10 | 设备与窗口：唤醒/旋转/重启/折叠/窗口/TV 焦点等平台能力 | Android/Harmony 电源/旋转已接线，统一验证后置；其余待迁 |
 | P11 | 视觉与渲染：样式/字体/布局、遮挡/输入/绘制事实、裁剪/取色/测距/diff | 边距/视觉事实/diff 已迁；其余待实现，统一验证后置 |
 | P12 | 关联数据：self/subtree、共享数据、来源、未知扩展数据保留 | 已迁代码待统一验证 |
 | P13 | LiveView：编码/降级、有界队列、音频、触点、媒体诊断 | 待实现 |
@@ -102,7 +102,7 @@
 
 ### P06 · 本机使用权
 
-- 迁移旧仓 LeaseStore / LeaseAllocator 的租约与 FIFO 算法，接入已迁入的跨进程目录锁；机器级 ledger 原子持久化，任务 token 只存 SHA-256，默认 `~/.facet/control`，独立于工作区证据目录。不同 App 共用物理设备 authorityTarget。
+- 迁移旧仓 LeaseStore / LeaseAllocator 的租约与 FIFO 算法，接入已迁入的跨进程目录锁；机器级 ledger 原子持久化，任务 token 只存 SHA-256，默认 `~/.facet/control`，独立于工作区证据目录。相同 SDK 自报身份共享 authorityTarget；这些 ID 不保证跨 App 相同，物理身份归并仍待完成。
 - 提供任务创建/续期/关闭、claim/续租/release、排队领取/取消、观众 TTL 和不含凭据的状态。相同标签不是相同身份；renew/release 必须携带准确 fence 与任务 token。卸载只排空本插件事务，任务由显式 close 或 TTL 结束，支持短生命周期 CLI。
 - `pnpm typecheck && pnpm build`；2 项高风险测试通过（身份/持久 fence/任务清理；取消过期旧 ticket 不能释放同 owner 的新 fence）。
 - `node scripts/smoke-authority.mjs --url ws://127.0.0.1:47300 --app com.coowise.demo.coowise`：12 个独立 CLI 子进程共享 ledger，真实 SDK 读取通过 guard 派发，跨进程冲突/续租/FIFO/观众/旧 fence 拒绝/TTL/任务关闭均 PASS。
@@ -169,3 +169,12 @@
 - 子进程通过有界执行器管理：每插件最多 8 个、输出 4 MiB、deadline/取消/卸载 SIGKILL 并等待退出；不启动设备、安装 App、建立转发或重启共享 daemon。ADB/HDC 查询命令本身可能启动其本机 daemon。
 - 清单身份保留平台 serial，与 SDK 身份/authorityTarget 区分；HDC 仅清单可见时授权保持 unknown。doctor 只证明工具可执行，不代表设备或 SDK 已就绪。
 - pnpm typecheck + build 通过；按当前节奏未执行平台工具实例或新测试。SDK 扫描、配对、多 App 选路、iOS 真机发现及修复运维仍待接入。
+
+### P09 / P10 · App 生命周期与基础设备控制
+
+- 复用旧 device-management 的命令构造和包版本、前台、锁屏、电源解析算法，移入独立设备管理插件；共享平台工具代码移到 adapters，插件间只依赖 discovery / authority 契约。
+- Android/Harmony/Simulator 接入 apps、install、uninstall、launch、stop；Android/Harmony 接入 wake/sleep/rotate。保留 testOnly 安装、Harmony ability、Simulator argv / plist 转换、系统 App 范围、未知状态。Simulator 不支持的电源/旋转明确拒绝。
+- --platform-tools 提供只读 App 列表与目标键；另加 --control 才装配写入工具。写入前重新看设备可见性，Harmony 补 shell 探针；检查任务/准确 lease/目标及逐命令到期时间。无自动重放，部分步骤或发送后失败返回 unknown；清理/ledger 错误不覆盖已知回执。
+- 制品先复制到本次拥有的私有临时目录，APK/HAP 支持 SHA-256 校验，再交平台工具；退出清理。当前只接本地文件与解包 .app，远程包源/ZIP/IPA/iOS 真机/重启折叠等仍待迁移。
+- 身份限制已修正文档：SDK 自报 ID 并非普遍物理身份；本批平台 serial 租约尚不与 SDK 或 USB/网络别名自动归并。可信身份绑定继续留在核心边界待办。
+- 验证：pnpm typecheck + build、diff 检查、隔离 CLI 工具目录装配（9 个新 App/管理工具）通过；没有执行设备命令、装包或回归。

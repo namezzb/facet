@@ -1,7 +1,7 @@
 import type { ServiceRef } from '../runtime/contracts.js';
 import type { SdkIdentity } from './sdk.js';
 
-/** Physical device arbitration is shared by all apps on the same device. */
+/** SDK-reported identity scope. App-scoped IDs and platform transport aliases need an explicit binding. */
 export const authorityTarget = (identity: SdkIdentity): string => JSON.stringify([identity.deviceType, identity.stableDeviceId]);
 export interface TaskProof { id: string; token: string }
 export interface TaskInfo { id: string; label: string; expiresAt: number }

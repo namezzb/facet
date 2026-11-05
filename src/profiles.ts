@@ -20,12 +20,16 @@ import { inspectionToolsPlugin, tokenToolsPlugin } from './plugins/tools/inspect
 import { sdkToolsPlugin } from './plugins/tools/sdk.js';
 import { platformPlugin } from './plugins/platform/index.js';
 import { platformToolsPlugin } from './plugins/tools/platform.js';
+import { deviceManagementPlugin } from './plugins/device-management/index.js';
+import { deviceManagementToolsPlugin } from './plugins/tools/device-management.js';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
 export function agentProfile(options: { directory: string; sdkUrl?: string; expectedApp?: string; control?: boolean; authorityDirectory?: string; platformTools?: boolean }): PluginDefinition[] {
   const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin(), inspectionPlugin(), inspectionToolsPlugin(), designTokensPlugin(), tokenToolsPlugin()];
-  if (options.platformTools) for (const platform of ['android', 'harmony', 'ios-simulator'] as const) plugins.push(platformPlugin(platform), platformToolsPlugin(platform));
+  if (options.platformTools) for (const platform of ['android', 'harmony', 'ios-simulator'] as const) {
+    plugins.push(platformPlugin(platform), platformToolsPlugin(platform), deviceManagementPlugin(platform, options.control), deviceManagementToolsPlugin(platform, options.control));
+  }
   if (options.sdkUrl || options.control) plugins.push(authorityPlugin({ directory: options.authorityDirectory ?? resolve(homedir(), '.facet/control') }), authorityToolsPlugin());
   if (options.sdkUrl) plugins.push(sdkPlugin({ url: options.sdkUrl, enableInput: true, enableCapabilities: true, ...(options.expectedApp ? { expectedApp: options.expectedApp } : {}) }), observeSdkPlugin(), liveToolsPlugin(options), inputToolsPlugin(), actionsPlugin(resolve(options.directory, 'actions')), actionToolsPlugin(), sdkToolsPlugin());
   return plugins;

@@ -1,0 +1,98 @@
+import { authority } from '../../contracts/authority.js';
+import { deviceManagement, platformAuthorityTarget, type DeviceOperationReceipt } from '../../contracts/device-management.js';
+import { platformDiscovery, type PlatformKind } from '../../contracts/platform.js';
+import type { ReadOptions } from '../../contracts/sdk.js';
+import { FacetError } from '../../contracts/errors.js';
+import type { PluginDefinition } from '../../runtime/contracts.js';
+
+export function deviceManagementPlugin(platform: PlatformKind, enableControl = false): PluginDefinition {
+  return {
+    id: `builtin.device-management-${platform}`, title: `${platform} App 与设备管理`,
+    description: '迁移平台 App/设备命令；写入受租约保护，失败不重试。',
+    provides: [deviceManagement[platform]], requires: [platformDiscovery[platform], ...(enableControl ? [authority] : [])],
+    load: async () => {
+      const [{ PlatformProcesses }, backend] = await Promise.all([import('../../adapters/platform/process.js'), import('./backend.js')]);
+      return { activate(ctx) {
+        const processes = new PlatformProcesses(ctx.signal); const pending = new Set<Promise<unknown>>();
+        const discovery = ctx.use(platformDiscovery[platform]); const control = enableControl ? ctx.use(authority) : undefined;
+        ctx.effect('device commands and staged artifacts', () => async () => { await processes.drain(); await Promise.allSettled([...pending]); });
+        const track = <T>(work: Promise<T>): Promise<T> => {
+          pending.add(work); void work.then(() => pending.delete(work), () => pending.delete(work)); return work;
+        };
+        const operationSignal = (options: ReadOptions = {}) => {
+          const timeout = options.timeoutMs ?? 120000;
+          if (!Number.isInteger(timeout) || timeout < 1 || timeout > 120000) throw new FacetError('E_DEVICE_TIMEOUT', 'timeoutMs must be 1..120000');
+          const signal = AbortSignal.any([ctx.signal, AbortSignal.timeout(timeout), ...(options.signal ? [options.signal] : [])]);
+          signal.throwIfAborted(); return signal;
+        };
+        ctx.provide(deviceManagement[platform], {
+          target(target) {
+            backend.validateTarget(target, platform);
+            return { target: structuredClone(target), authorityTarget: platformAuthorityTarget(target), scope: 'platform-serial' };
+          },
+          apps(target, options = {}) {
+            backend.validateTarget(target, platform); const selected = structuredClone(target); const signal = operationSignal(options);
+            return track((async () => {
+              const execute = processes.executor(signal); const read = await backend.deviceRunner(selected, execute);
+              const result = await backend.listApps(selected, read, execute, options.withVersion ?? false, options.includeSystem ?? false);
+              signal.throwIfAborted(); return result;
+            })());
+          },
+          perform(request, options = {}) {
+            backend.validateTarget(request.target, platform); const selected = structuredClone(request);
+            return track((async (): Promise<DeviceOperationReceipt> => {
+              const startedAt = new Date().toISOString(); const steps: DeviceOperationReceipt['steps'] = [];
+              let issued = false; let receipt: DeviceOperationReceipt | undefined; let prepared: Awaited<ReturnType<typeof backend.prepareOperation>> | undefined;
+              const finish = (state: DeviceOperationReceipt['state'], fields: Partial<DeviceOperationReceipt> = {}): DeviceOperationReceipt => ({ state, target: selected.target, startedAt, completedAt: new Date().toISOString(), steps, ...fields });
+              try {
+                if (!control) throw new FacetError('E_CONTROL_DISABLED', 'Load the authority/control profile before device writes');
+                const signal = operationSignal(options);
+                prepared = await backend.prepareOperation(selected.target, selected.operation, signal);
+                const operation = prepared.operation;
+                await control.guard(selected.task, selected.lease, async current => {
+                  if (current.deviceId !== platformAuthorityTarget(selected.target)) throw new FacetError('E_DEVICE_LEASE_TARGET', 'Lease belongs to a different platform target');
+                  const remainingLease = current.expiresAt - Date.now();
+                  if (remainingLease <= 0) throw new FacetError('E_FENCE_STALE', 'Lease expired before dispatch');
+                  const dispatchSignal = AbortSignal.any([signal, AbortSignal.timeout(Math.ceil(remainingLease))]);
+                  const inventory = await discovery.inventory({ signal: dispatchSignal });
+                  const device = inventory.devices.find(row => row.serial === selected.target.serial);
+                  if (!device || !['online', 'unknown'].includes(device.state)) throw new FacetError('E_DEVICE_UNAVAILABLE', 'Target is absent, offline or unauthorized');
+                  const read = await backend.deviceRunner(selected.target, processes.executor(dispatchSignal));
+                  if (platform === 'harmony' && (await read(['shell', 'echo', 'facet_probe'])).trim() !== 'facet_probe') throw new FacetError('E_DEVICE_CHANNEL', 'Harmony shell authorization/health is not proven');
+                  const write: typeof read = async (args, timeoutMs) => {
+                    dispatchSignal.throwIfAborted();
+                    if (Date.now() >= current.expiresAt) throw new FacetError('E_FENCE_STALE', 'Lease expired before a device command');
+                    issued = true;
+                    const output = await read(args, timeoutMs);
+                    if (/(?:^|\n)\s*(?:Error:|Failure\b|\[Fail\]|error:)/i.test(output)) throw new FacetError('E_DEVICE_COMMAND_REJECTED', output.trim().slice(0, 4096));
+                    steps.push({ operation: operation.kind, output: output.trim().slice(0, 4096) });
+                    return output;
+                  };
+                  const observations = await backend.runOperation(selected.target, operation, read, write);
+                  dispatchSignal.throwIfAborted();
+                  receipt = finish('acknowledged', { observations });
+                });
+                return receipt!;
+              } catch (error) {
+                const e = error as { code?: string; name?: string; message?: string };
+                if (receipt) {
+                  receipt.warnings = [`Authority bookkeeping: ${e.message ?? String(error)}`];
+                  return receipt;
+                }
+                receipt = finish(issued ? 'unknown' : 'not-dispatched', { error: { code: e.code ?? (e.name === 'AbortError' ? 'E_CANCELLED' : e.name === 'TimeoutError' ? 'E_TIMEOUT' : 'E_DEVICE_OPERATION'), message: e.message ?? String(error) } });
+                return receipt;
+              } finally {
+                try { await prepared?.cleanup(); }
+                catch (error) {
+                  const warning = `Staged artifact cleanup failed: ${String(error)}`;
+                  if (receipt) receipt.warnings = [...(receipt.warnings ?? []), warning];
+                  ctx.log(warning);
+                }
+              }
+            })());
+          },
+        });
+      } };
+    },
+  };
+}
