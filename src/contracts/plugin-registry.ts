@@ -35,3 +35,13 @@ export interface PluginRegistry {
 }
 
 export const pluginRegistry: ServiceRef<PluginRegistry> = { name: 'facet.plugin-registry' };
+
+/**
+ * 受信装载器：把登记目录里已审批且已启用的外部插件装载进当前运行时。
+ * 外部代码与本仓内置插件同级信任（同进程、无 OS 沙箱）；装载即执行其 load/activate。
+ */
+export interface ExternalPlugins {
+  /** 读取登记目录下 facet-plugin.js 的 default 导出（PluginDefinition 形状），校验后挂载。 */
+  load(id: string): Promise<{ id: string; provides: string[]; requires: string[] }>;
+}
+export const externalPlugins: ServiceRef<ExternalPlugins> = { name: 'facet.external-plugins' };

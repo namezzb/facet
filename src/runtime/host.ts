@@ -23,35 +23,56 @@ const states: Record<number, string> = {
 export class Runtime {
   private readonly root = new Context();
   private readonly records = new Map<string, RecordState>();
+  private readonly providers = new Map<string, string>([[runtimeControl.name, 'runtime']]);
   private readonly events: RuntimeSnapshot['events'] = [];
   private queue: Promise<void> = Promise.resolve();
   private stopping = false;
 
   constructor(private readonly profile: string, definitions: readonly PluginDefinition[]) {
-    const providers = new Map<string, string>([[runtimeControl.name, 'runtime']]);
-    for (const definition of definitions) {
-      if (this.records.has(definition.id)) throw new Error(`Duplicate plugin: ${definition.id}`);
-      for (const ref of definition.provides) {
-        if (providers.has(ref.name)) throw new Error(`Duplicate provider: ${ref.name}`);
-        providers.set(ref.name, definition.id);
-      }
-      this.records.set(definition.id, { definition, enabled: false, generation: 0, error: null, resources: new Set(), tasks: new Set(), taskControllers: new Set() });
-    }
-    const visit = (id: string, path: string[]) => {
-      if (path.includes(id)) throw new Error(`Dependency cycle: ${[...path, id].join(' → ')}`);
-      for (const ref of this.records.get(id)?.definition.requires ?? []) {
-        const provider = providers.get(ref.name);
-        if (provider && provider !== 'runtime') visit(provider, [...path, id]);
-      }
-    };
-    for (const id of this.records.keys()) visit(id, []);
+    for (const definition of definitions) this.insert(definition);
+    for (const id of this.records.keys()) this.checkCycles(id, []);
     this.root.provide(runtimeControl.name, {
       snapshot: () => this.snapshot(),
       setEnabled: (id: string, enabled: boolean) => this.setEnabled(id, enabled),
+      mount: (definition: PluginDefinition) => this.mount(definition),
     });
     this.root.on('internal/status', (fiber) => {
       if (this.records.has(fiber.name)) this.log(fiber.name, states[fiber.state] ?? 'unknown');
     });
+  }
+
+  private insert(definition: PluginDefinition): void {
+    if (this.records.has(definition.id)) throw new Error(`Duplicate plugin: ${definition.id}`);
+    for (const ref of definition.provides) {
+      if (this.providers.has(ref.name)) throw new Error(`Duplicate provider: ${ref.name}`);
+      this.providers.set(ref.name, definition.id);
+    }
+    this.records.set(definition.id, { definition, enabled: false, generation: 0, error: null, resources: new Set(), tasks: new Set(), taskControllers: new Set() });
+  }
+
+  private checkCycles(id: string, path: string[]): void {
+    if (path.includes(id)) throw new Error(`Dependency cycle: ${[...path, id].join(' → ')}`);
+    for (const ref of this.records.get(id)?.definition.requires ?? []) {
+      const provider = this.providers.get(ref.name);
+      if (provider && provider !== 'runtime') this.checkCycles(provider, [...path, id]);
+    }
+  }
+
+  /** Mount a definition at runtime: same validation as construction, then enable through the queue. */
+  mount(definition: PluginDefinition): Promise<void> {
+    const operation = this.queue.then(async () => {
+      if (this.stopping) throw new Error('Runtime is stopping');
+      this.insert(definition);
+      try { this.checkCycles(definition.id, []); }
+      catch (error) {
+        // Roll back the insertion so a failed mount leaves no phantom record.
+        for (const ref of definition.provides) this.providers.delete(ref.name);
+        this.records.delete(definition.id);
+        throw error;
+      }
+    });
+    this.queue = operation.catch(() => {});
+    return operation.then(() => this.setEnabled(definition.id, true));
   }
 
   private log(plugin: string, message: string): void {

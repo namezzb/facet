@@ -5,6 +5,7 @@ import { afterEach, expect, it } from 'vitest';
 import { Runtime } from '../src/runtime/host.js';
 import { agentProfile } from '../src/profiles.js';
 import { pluginRegistry } from '../src/contracts/plugin-registry.js';
+import { externalPlugins } from '../src/contracts/plugin-registry.js';
 import { toolCatalog } from '../src/contracts/tools.js';
 
 const roots: string[] = []; const hosts: Runtime[] = [];
@@ -79,3 +80,40 @@ it('rejects invalid registrations and a corrupt catalog, and serializes concurre
   await writeFile(join(shared, 'catalog.json'), '{broken');
   await expect(second.registry.list()).rejects.toMatchObject({ code: 'E_PLUGIN_CATALOG' });
 }, 10000);
+
+it('loads an approved external plugin module into the running runtime', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'facet-load-')); roots.push(directory);
+  const pluginDir = join(directory, 'demo-plugin'); await mkdir(pluginDir, { recursive: true });
+  // 真实外部模块：default 导出一个 PluginDefinition，激活时提供 facet.external-demo 服务。
+  await writeFile(join(pluginDir, 'facet-plugin.js'), [
+    'const demo = { name: \'facet.external-demo\' };',
+    'export default {',
+    '  id: \'external.demo\', title: \'Demo\', description: \'external demo plugin\',',
+    '  provides: [demo], requires: [],',
+    '  load: async () => ({ activate(ctx) { ctx.provide(demo, { hello: () => \'hi from external\' }); } }),',
+    '};',
+    '',
+  ].join('\n'));
+  const runtime = new Runtime('load-fixture', agentProfile({ directory, pluginDirectory: join(directory, 'plugins') })); hosts.push(runtime);
+  await runtime.start();
+  const registry = runtime.service(pluginRegistry)!; const loader = runtime.service(externalPlugins)!; const tools = runtime.service(toolCatalog)!;
+  await registry.register({ id: 'external.demo', version: '1.0.0', path: pluginDir });
+  // 未审批/未启用拒绝装载；模块缺失明确报错。
+  await expect(loader.load('external.demo')).rejects.toMatchObject({ code: 'E_PLUGIN_NOT_APPROVED' });
+  await registry.approve('external.demo');
+  await expect(loader.load('external.demo')).rejects.toMatchObject({ code: 'E_PLUGIN_DISABLED' });
+  await registry.setEnabled('external.demo', true);
+  const mounted = await loader.load('external.demo');
+  expect(mounted).toEqual({ id: 'external.demo', provides: ['facet.external-demo'], requires: [] });
+  expect(runtime.snapshot().plugins.find(plugin => plugin.id === 'external.demo')).toMatchObject({ state: 'active', enabled: true });
+  expect(runtime.service({ name: 'facet.external-demo' })!.hello()).toBe('hi from external');
+  // 重复装载同一 id 拒绝（运行时 Duplicate plugin）。
+  await expect(loader.load('external.demo')).rejects.toThrow('Duplicate plugin');
+  // 工具入口同语义。
+  const badDir = join(directory, 'bad-plugin'); await mkdir(badDir, { recursive: true });
+  await writeFile(join(badDir, 'facet-plugin.js'), 'export default { id: "external.bad", title: "x" };\n');
+  await registry.register({ id: 'external.bad', version: '1.0.0', path: badDir });
+  await registry.approve('external.bad'); await registry.setEnabled('external.bad', true);
+  await expect(tools.invoke('facet_plugin_load', { id: 'external.bad' })).resolves.toMatchObject({ ok: false, error: { code: 'E_EXTERNAL_MODULE' } });
+  expect(runtime.snapshot().plugins.find(plugin => plugin.id === 'external.bad')).toBeUndefined();
+}, 15000);

@@ -63,6 +63,8 @@ export interface RuntimeSnapshot {
 export interface RuntimeControl {
   snapshot(): RuntimeSnapshot;
   setEnabled(id: string, enabled: boolean): Promise<void>;
+  /** Mount a plugin definition at runtime (queued like setEnabled). Trusted-plugin API. */
+  mount(definition: PluginDefinition): Promise<void>;
 }
 
 export const runtimeControl: ServiceRef<RuntimeControl> = { name: 'facet.runtime.control' };
