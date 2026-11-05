@@ -1,0 +1,35 @@
+import type { ServiceRef } from '../runtime/contracts.js';
+import type { ReadOptions } from './sdk.js';
+
+export type PlatformKind = 'android' | 'harmony' | 'ios-simulator';
+export interface PlatformDevice {
+  /** Platform transport identity. Not an SDK stableDeviceId or authority target. */
+  id: string;
+  serial: string;
+  state: 'online' | 'offline' | 'unauthorized' | 'unknown';
+  name?: string;
+  metadata: Record<string, unknown>;
+}
+export interface PlatformInventory {
+  platform: PlatformKind;
+  observedAt: string;
+  devices: PlatformDevice[];
+  /** Successful inventory never implies App SDK readiness. */
+  sdkProbed: false;
+}
+export interface PlatformDoctor {
+  platform: PlatformKind;
+  state: 'available' | 'unavailable';
+  executable?: string;
+  version?: string;
+  error?: { code: string; message: string };
+}
+export interface PlatformDiscovery {
+  inventory(options?: ReadOptions): Promise<PlatformInventory>;
+  doctor(options?: ReadOptions): Promise<PlatformDoctor>;
+}
+export const platformDiscovery: Record<PlatformKind, ServiceRef<PlatformDiscovery>> = {
+  android: { name: 'facet.platform.android' },
+  harmony: { name: 'facet.platform.harmony' },
+  'ios-simulator': { name: 'facet.platform.ios-simulator' },
+};

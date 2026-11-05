@@ -25,7 +25,7 @@
 | P05 | Web 检查器：树/截图/选择/属性/关联数据、运行态管理 | 实例通过：iOS，只读基础检查；完整关联语义待 P12 |
 | P06 | 使用权：claim/release、续租/fence、任务所有权、排队/观众 | 实例通过：共享本机目录；执行端 fence 待原生/远程插件 |
 | P07 | 动作：语义定位、重验证、输入/按键/焦点、等待、取消、回执与结果未知 | 迁移中：原生输入已接线，待统一验证 |
-| P08 | 发现与能力：USB/网络/配对、多 App 关联、readiness、健康、doctor | 待实现 |
+| P08 | 发现与能力：USB/网络/配对、多 App 关联、readiness、健康、doctor | 三平台清单/工具 doctor 已接线；配对/SDK 发现等待实现，统一验证后置 |
 | P09 | App 生命周期：安装/卸载/启动/停止/列表、包源、校验 | 待实现 |
 | P10 | 设备与窗口：唤醒/旋转/重启/折叠/窗口/TV 焦点等平台能力 | 待实现 |
 | P11 | 视觉与渲染：样式/字体/布局、遮挡/输入/绘制事实、裁剪/取色/测距/diff | 边距/视觉事实/diff 已迁；其余待实现，统一验证后置 |
@@ -162,3 +162,10 @@
 - Android 私有 WebSocket 坐标改为公开 Java-WebSocket 1.6.0 / RFC6455；Harmony 使用仓内 interface。既有测试仅同步路径和初始化配置，本批没有执行测试。
 - 验证：pnpm typecheck + build、JDK 11 / Gradle 6.8.3 assembleDebug、DevEco hvigorw assembleHar 均通过。Android JNI 未启用；Harmony HAR 有仓内依赖打包提示；未装机、未跑设备动作、反连/TLS 或回归。
 - 后续：Android 后端函数仍在 WebSocketServer，三端媒体与异步资源继续抽离；Harmony 原有输入 stub、部分截图/调试占位不计为已实现。统一设备与回归验证后置。
+
+### P08 · 按需平台清单 / doctor
+
+- 从参考提交直接迁入 ADB/HDC 二进制发现和设备列表解析、SimctlInventorySource 及其运行时缺失/JSON/超时诊断；移除旧 logger、protocol 和 Gateway 依赖。三平台各自提供服务和 CLI/MCP 工具，使用 --platform-tools 显式加载，无定时轮询。
+- 子进程通过有界执行器管理：每插件最多 8 个、输出 4 MiB、deadline/取消/卸载 SIGKILL 并等待退出；不启动设备、安装 App、建立转发或重启共享 daemon。ADB/HDC 查询命令本身可能启动其本机 daemon。
+- 清单身份保留平台 serial，与 SDK 身份/authorityTarget 区分；HDC 仅清单可见时授权保持 unknown。doctor 只证明工具可执行，不代表设备或 SDK 已就绪。
+- pnpm typecheck + build 通过；按当前节奏未执行平台工具实例或新测试。SDK 扫描、配对、多 App 选路、iOS 真机发现及修复运维仍待接入。

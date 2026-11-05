@@ -65,5 +65,14 @@ pnpm facet --control tools
 - 离线分析：`facet_spacing`、`facet_associated`、`facet_visual`、`facet_diff`、`facet_design_tokens`。
 - SDK 扩展：`facet_sdk_read`、`facet_capabilities`、`facet_capability_invoke`。
 - 四端原生源码与业务扩展边界：[sdk/README.md](sdk/README.md)。
+- 按需设备发现：`--platform-tools` 加载 Android / Harmony / iOS Simulator 的清单与 doctor 插件；默认无轮询。
 
 `facet_action` 的 sessionId 可省略，绑定本次 CLI/MCP 连接；requestId 必填，重复请求不重新执行。动作需先创建 task，并对 `facet_target` 返回的 authorityTarget 取得 lease。`acknowledged` 是 SDK 回执；只有 fill/clear 读回一致才返回 `verified`。
+
+```bash
+pnpm facet --platform-tools call facet_android_devices
+pnpm facet --platform-tools call facet_harmony_doctor
+pnpm facet --platform-tools call facet_ios_simulator_devices
+```
+
+清单只描述平台可见性，尚不自动建 SDK 转发或证明设备空闲；HDC 未探测授权时保留 unknown。这些新入口待统一实例验证。
