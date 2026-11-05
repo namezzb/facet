@@ -14,6 +14,11 @@ export { deviceRunner, validateTarget };
 function identifier(value: unknown, label: string): asserts value is string {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_][A-Za-z0-9._-]{0,255}$/.test(value)) throw new FacetError('E_DEVICE_ARGS', `Invalid ${label}`);
 }
+/** Same check as the internal assertion, usable from dynamically imported modules. */
+export function requireIdentifier(value: unknown, label: string): string {
+  identifier(value, label);
+  return value as string;
+}
 
 export interface PreparedOperation { operation: DeviceOperation; cleanup(): Promise<void> }
 export async function prepareOperation(target: DeviceTarget, operation: DeviceOperation, signal: AbortSignal): Promise<PreparedOperation> {
@@ -51,6 +56,8 @@ export async function prepareOperation(target: DeviceTarget, operation: DeviceOp
       if (target.platform === 'ios-simulator') {
         if (!info.isDirectory() || extension !== '.app') throw new FacetError('E_INSTALL_ARTIFACT', 'Simulator install currently requires an unpacked .app directory');
         if (operation.sha256) throw new FacetError('E_INSTALL_ARTIFACT', 'Directory hashing is not supported; provide a verified unpacked bundle');
+      } else if (target.platform === 'ios-usb') {
+        if (!info.isFile() || info.size === 0 || info.size > 1024 ** 3 || extension !== '.ipa') throw new FacetError('E_INSTALL_ARTIFACT', 'Expected a non-empty .ipa of at most 1 GiB for a physical iOS device');
       } else {
         if (!info.isFile() || info.size === 0 || info.size > 1024 ** 3 || extension !== (target.platform === 'android' ? '.apk' : '.hap')) throw new FacetError('E_INSTALL_ARTIFACT', 'Expected a non-empty platform artifact of at most 1 GiB');
       }

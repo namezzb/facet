@@ -23,6 +23,7 @@ import { sdkToolsPlugin } from './plugins/tools/sdk.js';
 import { platformPlugin } from './plugins/platform/index.js';
 import { platformToolsPlugin } from './plugins/tools/platform.js';
 import { deviceManagementPlugin } from './plugins/device-management/index.js';
+import { iosUsbDeviceManagementPlugin } from './plugins/device-management/ios-usb.js';
 import { deviceManagementToolsPlugin } from './plugins/tools/device-management.js';
 import { eventsPlugin } from './plugins/events/index.js';
 import { mediaPlugin } from './plugins/media/index.js';
@@ -51,7 +52,7 @@ export function agentProfile(options: { directory: string; sdkUrl?: string; expe
     plugins.push(platformPlugin(platform), platformToolsPlugin(platform), deviceManagementPlugin(platform, options.control), deviceManagementToolsPlugin(platform, options.control));
   }
   if (options.platformTools) {
-    plugins.push(platformPlugin('ios-usb'), platformToolsPlugin('ios-usb'), iosDiagnosticsPlugin(options.control), iosDiagnosticToolsPlugin(options.control));
+    plugins.push(platformPlugin('ios-usb'), platformToolsPlugin('ios-usb'), iosUsbDeviceManagementPlugin(options.control), deviceManagementToolsPlugin('ios-usb', options.control), iosDiagnosticsPlugin(options.control), iosDiagnosticToolsPlugin(options.control));
     for (const platform of ['android', 'harmony', 'ios-usb'] as const) plugins.push(logsPlugin(platform), logToolsPlugin(platform), filesPlugin(platform, options.control), fileToolsPlugin(platform, options.control));
   }
   if (options.sdkUrl || options.control) plugins.push(authorityPlugin({ directory: options.authorityDirectory ?? resolve(homedir(), '.facet/control') }), authorityToolsPlugin());

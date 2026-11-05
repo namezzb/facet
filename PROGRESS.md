@@ -27,7 +27,7 @@
 | P06 | 使用权：claim/release、续租/fence、任务所有权、排队/观众 | 实例通过：共享本机目录；执行端 fence 待原生/远程插件 |
 | P07 | 动作：语义定位、重验证、输入/按键/焦点、等待、取消、回执与结果未知 | 迁移中：原生输入已接线，待统一验证 |
 | P08 | 发现与能力：USB/网络/配对、多 App 关联、readiness、健康、doctor | Android/Harmony/Simulator/真机 iOS 清单与 doctor 已接线；配对/SDK 发现等待实现，统一验证后置 |
-| P09 | App 生命周期：安装/卸载/启动/停止/列表、包源、校验 | Android/Harmony/Simulator 基础命令和本地制品校验已接线，统一验证后置；真机 iOS/远程包源等待迁 |
+| P09 | App 生命周期：安装/卸载/启动/停止/列表、包源、校验 | Android/Harmony/Simulator 基础命令和本地制品校验已接线；iOS 真机 go-ios launch/kill/uninstall 与 .ipa 安装已接入（命令级与装配级验证）；App 列表与远程包源待迁，统一验证后置 |
 | P10 | 设备与窗口：唤醒/旋转/重启/折叠/窗口/TV 焦点等平台能力 | Android/Harmony 电源/旋转与 TV 键唤醒/锁屏清理已接线，reboot 已接入（命令级 fixture 验证）；折叠/窗口/其余待迁 |
 | P11 | 视觉与渲染：样式/字体/布局、遮挡/输入/绘制事实、裁剪/取色/测距/diff | 边距/视觉事实/diff 已迁；其余待实现，统一验证后置 |
 | P12 | 关联数据：self/subtree、共享数据、来源、未知扩展数据保留 | 已迁代码待统一验证 |
@@ -273,3 +273,10 @@
 - 从原 gateway device-exec 迁入 argv 校验（非空/≤64/字符串/无 NUL/≤4096）与只读判定：只认 `shell <只读二进制>` 形状（dumpsys/getprop/ls 等 + pm list/path、settings get、bm dump 白名单子命令），任何 shell 元字符一律拒——host 侧 execFile 不过 shell 不代表设备端 sh 不解释。误判代价是把只读拼成 `dumpsys battery; reboot`，默认拒。
 - `facet_<platform>_exec`（--control 装配）：argv 直传平台工具，host 补设备寻址（`resolvedArgv` 审计回显，不含二进制路径）；只读形态免 task/lease（占用者不因读一行版本号被拒），非只读与 perform 同一使用权门（guard/lease 目标/到期/可见性/Harmony 探针）。非 0 退出按设备侧事实返回 exitCode/stderr，不当调用失败；受限执行器 4 MiB 超限整体报错（与旧仓截断+标志不同，如实记录）。timeout 1000..120000ms。
 - 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 53 项（device-management 新增 1 项：只读判定 8 组正反例、argv 校验 5 组、三平台 resolvedArgv）。无设备实例；定位（geo）、其余平台诊断待迁。
+
+### P09 · iOS 真机 App 管理（go-ios 通道）
+
+- 新增 `facet.device-management.ios-usb` 契约与独立插件：`perform` 支持 launch（`go-ios launch`）、stop（`kill`）、uninstall、install（.ipa ≤1 GiB，暂存+SHA-256 复用现有 prepareOperation）；电源/旋转/重启明确拒绝。App 列表与原实现同范围未提供，如实拒绝而不是返回空列表。写入走与三平台同一使用权门（guard/lease 目标/到期/USB 可见性）；失败不重试，非 0 退出/发送后失败按 unknown。
+- launch 失败归因迁自原实现：go-ios 原样输出主干常是 deviceprocesscontrolservice 域码，最常见的可修复成因是设备未信任签名证书；措辞保持「疑似」并指向设备侧路径，不冒充结论。与原实现的差异如实记录：未实现 userspace tunnel 自动重建（无该设施），tunnel 类失败直接报错。
+- `facet_ios_usb_exec`：go-ios 无 shell 只读形态，exec 一律要求 task 与 lease；argv 校验与 resolvedArgv 审计同三平台。target 工具不重复注册（诊断插件已以同名提供同一 authorityTarget 语义）。
+- 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 55 项（新增 2 项：.ipa 暂存/哈希/制品拒绝；--platform-tools+--control 装配下 ios-usb 工具注册与 schema 含 ios-usb，激活不触碰设备）。无真机实例；远程包源与真机 App 列表待迁。
