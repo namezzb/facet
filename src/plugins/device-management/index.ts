@@ -1,5 +1,5 @@
 import { authority } from '../../contracts/authority.js';
-import { deviceManagement, platformAuthorityTarget, type DeviceOperationReceipt, type ManagedPlatformKind } from '../../contracts/device-management.js';
+import { deviceManagement, platformAuthorityTarget, type DeviceExecReceipt, type DeviceOperationReceipt, type ManagedPlatformKind } from '../../contracts/device-management.js';
 import { platformDiscovery } from '../../contracts/platform.js';
 import type { ReadOptions } from '../../contracts/sdk.js';
 import { FacetError } from '../../contracts/errors.js';
@@ -89,6 +89,56 @@ export function deviceManagementPlugin(platform: ManagedPlatformKind, enableCont
                   if (receipt) receipt.warnings = [...(receipt.warnings ?? []), warning];
                   ctx.log(warning);
                 }
+              }
+            })());
+          },
+          exec(request, options = {}) {
+            backend.validateTarget(request.target, platform);
+            const argv = backend.checkExecArgv(request.argv);
+            const readOnly = backend.isReadOnlyDeviceExec(argv);
+            if (pending.size >= 4) throw new FacetError('E_DEVICE_BUSY', 'At most four App/management operations may run per platform plugin');
+            return track((async (): Promise<DeviceExecReceipt> => {
+              const startedAt = new Date().toISOString();
+              const resolvedArgv = backend.resolvedExecArgv(request.target, argv);
+              let issued = false;
+              const finish = (fields: Omit<DeviceExecReceipt, 'target' | 'resolvedArgv' | 'startedAt' | 'completedAt'>): DeviceExecReceipt => ({
+                target: structuredClone(request.target), resolvedArgv, startedAt, completedAt: new Date().toISOString(), ...fields,
+              });
+              try {
+                const timeout = request.timeoutMs ?? options.timeoutMs ?? 30000;
+                if (!Number.isInteger(timeout) || timeout < 1000 || timeout > 120000) throw new FacetError('E_DEVICE_TIMEOUT', 'exec timeoutMs must be 1000..120000');
+                const signal = operationSignal({ ...options, timeoutMs: timeout });
+                if (!readOnly) {
+                  // 非只读按写入对待：与 perform 同一使用权门，包括可见性探针与租约到期检查。
+                  if (!control) throw new FacetError('E_CONTROL_DISABLED', 'Load the authority/control profile before device writes');
+                  if (!request.task || !request.lease) throw new FacetError('E_DEVICE_LEASE_REQUIRED', 'Non read-only exec requires task and lease');
+                  await control.guard(request.task, request.lease, async current => {
+                    if (current.deviceId !== platformAuthorityTarget(request.target)) throw new FacetError('E_DEVICE_LEASE_TARGET', 'Lease belongs to a different platform target');
+                    if (current.expiresAt - Date.now() <= 0) throw new FacetError('E_FENCE_STALE', 'Lease expired before dispatch');
+                  });
+                  const inventory = await discovery.inventory({ signal });
+                  const device = inventory.devices.find(row => row.serial === request.target.serial);
+                  if (!device || (device.state !== 'online' && !(platform === 'harmony' && device.state === 'unknown'))) throw new FacetError('E_DEVICE_UNAVAILABLE', 'Target is absent, offline or unauthorized');
+                }
+                const read = await backend.deviceRunner(request.target, processes.executor(signal));
+                if (platform === 'harmony') {
+                  const probe = await read(['shell', 'echo', 'facet_probe']);
+                  if (probe.trim() !== 'facet_probe') throw new FacetError('E_DEVICE_CHANNEL', 'Harmony shell authorization/health is not proven');
+                }
+                issued = true;
+                const stdout = await read(argv, timeout);
+                return finish({ state: 'acknowledged', exitCode: 0, stdout: stdout.slice(0, 4 * 1024 * 1024) });
+              } catch (error) {
+                const e = error as { code?: string; message?: string; details?: { exitCode?: unknown; stderr?: unknown } };
+                // 非 0 退出是设备侧事实（pm list 找不到包也非 0），不是调用失败。
+                const exitCode = e.details?.exitCode;
+                if (typeof exitCode === 'number' && Number.isFinite(exitCode)) {
+                  return finish({
+                    state: 'acknowledged', exitCode, stdout: '',
+                    ...(typeof e.details?.stderr === 'string' ? { stderr: (e.details.stderr as string).slice(0, 4096) } : {}),
+                  });
+                }
+                return finish({ state: issued ? 'unknown' : 'not-dispatched', exitCode: 0, stdout: '', error: { code: e.code ?? 'E_DEVICE_EXEC', message: e.message ?? String(error) } });
               }
             })());
           },

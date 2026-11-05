@@ -122,8 +122,62 @@ export async function runOperation(target: DeviceTarget, op: DeviceOperation, re
   return { previousDisplayState: prior, powerKeySent: shouldToggle };
 }
 
-export async function listApps(target: DeviceTarget, read: DeviceRun, execute: PlatformExec, withVersion: boolean, includeSystem: boolean): Promise<AppInventory> {
-  const warnings: string[] = []; let apps: InstalledApp[]; let includesSystem = includeSystem;
+// ───────────── 受控 exec（原 gateway device-exec 的 argv 校验与只读判定） ─────────────
+
+/** argv 校验：非空、≤64 项、全字符串、不含 NUL（会截断底层 execve 的参数）。 */
+export function checkExecArgv(argv: unknown): string[] {
+  if (!Array.isArray(argv) || argv.length === 0) throw new FacetError('E_EXEC_BAD_ARGV', 'argv must be a non-empty array of strings');
+  if (argv.length > 64) throw new FacetError('E_EXEC_BAD_ARGV', `argv has ${argv.length} entries, over the 64 limit`);
+  for (const item of argv) {
+    if (typeof item !== 'string') throw new FacetError('E_EXEC_BAD_ARGV', `argv entries must be strings, got ${typeof item}`);
+    if (item.includes('\0')) throw new FacetError('E_EXEC_BAD_ARGV', 'argv entries must not contain NUL');
+    if (item.length > 4096) throw new FacetError('E_EXEC_BAD_ARGV', 'argv entry exceeds 4096 characters');
+  }
+  return argv as string[];
+}
+
+/**
+ * 一条 exec 是不是纯读——只读形态免 task/lease（占用者不打断别人的验证，读一行版本号无妨）。
+ * 默认拒，宁可少放行也不能把改状态的命令误判成读。判据刻意窄：
+ * - 只认 `shell <只读二进制>` 这一种形状；host 侧动作（install/push/pull/reboot）argv[0] 不是 shell。
+ * - 任何参数含 shell 元字符就拒：`adb shell dumpsys battery` 会把后续参数拼进设备端 sh 执行，
+ *   一个 `;`/`|`/`$()` 就能把只读命令拼成 `dumpsys battery; reboot`。host 侧不过 shell 不代表设备侧不过。
+ * - 读写同名的二进制（pm/settings/bm）只放行列出的读子命令。
+ */
+const SHELL_METACHARS = /[;|&$`<>()\n\r]/;
+const READ_ONLY_SHELL_BINS = new Set(['dumpsys', 'getprop', 'ls', 'cat', 'ps', 'id', 'uname', 'whoami', 'df', 'du', 'printenv', 'uptime', 'getenforce', 'stat', 'wc', 'groups']);
+const READ_ONLY_SHELL_SUBCOMMANDS: Readonly<Record<string, ReadonlySet<string>>> = {
+  pm: new Set(['list', 'path']),
+  settings: new Set(['get']),
+  bm: new Set(['dump']),
+};
+
+export function isReadOnlyDeviceExec(argv: readonly unknown[]): boolean {
+  if (argv.length === 0) return false;
+  for (const item of argv) {
+    if (typeof item !== 'string' || SHELL_METACHARS.test(item)) return false;
+  }
+  if (argv[0] !== 'shell') return false;
+  const bin = argv[1];
+  if (typeof bin !== 'string') return false;
+  if (READ_ONLY_SHELL_BINS.has(bin)) return true;
+  const subcommands = READ_ONLY_SHELL_SUBCOMMANDS[bin];
+  if (subcommands) {
+    const sub = argv[2];
+    return typeof sub === 'string' && subcommands.has(sub);
+  }
+  return false;
+}
+
+/** 平台工具补上设备寻址后的实际参数（不含二进制路径）；审计与排查靠它。 */
+export function resolvedExecArgv(target: DeviceTarget, argv: readonly string[]): string[] {
+  if (target.platform === 'android') return ['-s', target.serial, ...argv];
+  if (target.platform === 'harmony') return ['-t', target.serial, ...argv];
+  // Simulator 的寻址在子命令之后（simctl <subcommand> <udid> …），由 deviceRunner 组装。
+  return [argv[0]!, target.serial, ...argv.slice(1)];
+}
+
+export async function listApps(target: DeviceTarget, read: DeviceRun, execute: PlatformExec, withVersion: boolean, includeSystem: boolean): Promise<AppInventory> {  const warnings: string[] = []; let apps: InstalledApp[]; let includesSystem = includeSystem;
   if (target.platform === 'android') {
     const filter = includeSystem ? [] : ['-3'];
     let output: string;

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { prepareOperation, runOperation } from '../src/plugins/device-management/backend.js';
+import { prepareOperation, runOperation, checkExecArgv, isReadOnlyDeviceExec, resolvedExecArgv } from '../src/plugins/device-management/backend.js';
 import type { DeviceRun } from '../src/adapters/platform/target.js';
 import type { DeviceTarget } from '../src/contracts/device-management.js';
 
@@ -68,4 +68,31 @@ it('refuses to toggle an unknown Harmony display power state', async () => {
   const h = fakeRunner(['garbage without display state']);
   await expect(runOperation(harmony, { kind: 'wake' }, h.read, h.write)).rejects.toMatchObject({ code: 'E_DISPLAY_STATE' });
   expect(h.writes).toEqual([]);
+});
+
+it('gates exec on a deliberately narrow read-only judgment', () => {
+  // 只读形态：shell + 只读二进制 / 列出的读子命令。
+  expect(isReadOnlyDeviceExec(['shell', 'dumpsys', 'battery'])).toBe(true);
+  expect(isReadOnlyDeviceExec(['shell', 'pm', 'list', 'packages', '-3'])).toBe(true);
+  expect(isReadOnlyDeviceExec(['shell', 'settings', 'get', 'global', 'airplane_mode_on'])).toBe(true);
+  // 元字符一律拒：host 侧不过 shell 不代表设备端 sh 不解释。
+  expect(isReadOnlyDeviceExec(['shell', 'dumpsys', 'battery; reboot'])).toBe(false);
+  expect(isReadOnlyDeviceExec(['shell', 'cat', 'x', '|', 'sh'])).toBe(false);
+  // 读写同名二进制未列出的子命令、host 侧动作、空 argv 默认拒。
+  expect(isReadOnlyDeviceExec(['shell', 'pm', 'clear', 'com.example'])).toBe(false);
+  expect(isReadOnlyDeviceExec(['install', '-t', 'app.apk'])).toBe(false);
+  expect(isReadOnlyDeviceExec([])).toBe(false);
+  expect(isReadOnlyDeviceExec(['shell'])).toBe(false);
+
+  // argv 校验：空/非字符串/NUL/超长拒绝。
+  expect(() => checkExecArgv([])).toThrow('non-empty');
+  expect(() => checkExecArgv(['ok', 1])).toThrow('strings');
+  expect(() => checkExecArgv(['a\0b'])).toThrow('NUL');
+  expect(() => checkExecArgv(new Array(65).fill('x'))).toThrow('64');
+  expect(checkExecArgv(['shell', 'getprop', 'ro.build.version.sdk'])).toEqual(['shell', 'getprop', 'ro.build.version.sdk']);
+
+  // 审计回显：host 补的寻址前缀按平台组装；Simulator 在子命令之后。
+  expect(resolvedExecArgv(android, ['shell', 'getprop'])).toEqual(['-s', 'emulator-5554', 'shell', 'getprop']);
+  expect(resolvedExecArgv(harmony, ['shell', 'bm', 'dump', '-a'])).toEqual(['-t', '127.0.0.1:5555', 'shell', 'bm', 'dump', '-a']);
+  expect(resolvedExecArgv(simulator, ['listapps'])).toEqual(['listapps', simulator.serial]);
 });

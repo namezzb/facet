@@ -34,7 +34,7 @@
 | P13 | LiveView：编码/降级、有界队列、音频、触点、媒体诊断 | 限时原生帧采集/证据已接线，统一验证后置；持续播放/系统流/完整音频触点待迁 |
 | P14 | 录制回放：操作时间线/快照、视频/抽帧/标注、导入导出、replay | 被动交互录制、离线时间线/候选导出、受控顺序回放已接线；视频合包/抽帧/标注待迁，设备验证后置 |
 | P15 | 日志文件：三端日志、过滤/轮转/离线 marker、文件传输与 scope | SDK 事件/三端限时日志/文件 scope 与受控传输已接线；持久轮转/marker/远程 upload 待迁，统一验证后置 |
-| P16 | 平台诊断：崩溃、进程、定位、受控 exec、底层工具就绪 | iOS 真机进程/崩溃列表与受控报告读取已接线；定位/exec/其余平台待迁，统一验证后置 |
+| P16 | 平台诊断：崩溃、进程、定位、受控 exec、底层工具就绪 | iOS 真机进程/崩溃列表与受控报告读取已接线；受控 exec 逃生舱已接入（只读判定命令级验证）；定位/其余平台待迁，统一验证后置 |
 | P17 | 调试控制：watcher、系统弹窗、popup shield、设计模式与保护状态租约 | 双端 App watcher/设计模式、iOS popup shield 临时租约已接线；系统弹窗/安全窗口/console 控制待迁，统一验证后置 |
 | P18 | 走查：标注/评论/状态、证据导出、复验关联 | 离线服务/CLI/MCP、形状绑定/测距、评论/状态/复验证据、SVG/完整包导入导出已接线；走查 Web 界面已接（offline-review）；截图合成/裁剪、录制时间锚待接 |
 | P19 | 设计 Token：catalog、匹配/归属、写死值证据、多模式版本、覆盖率 | 算法/工具/文件 catalog provider 与 CLI/MCP `--design-catalog` 装配已接线；消费界面待接（P20） |
@@ -267,3 +267,9 @@
 - DeviceOperation 新增 `reboot`：Android `adb reboot`、Harmony `hdc shell reboot`；Simulator 与真机 iOS 明确拒绝（E_DEVICE_UNSUPPORTED）。重启是破坏性写入：工具沿用 task/lease 校验、无自动重试；命令发出后设备离线属预期，acknowledged 不代表已重新可用。
 - 新增 `test/device-management.test.ts`（4 项命令级 fixture）：reboot 两端 argv、Simulator 拒绝；唤醒序列回归——锁屏且可无凭据清除时 keyevent 224 → dumpsys window → dumpsys trust → wm dismiss-keyguard → 复读，需凭据时只发 224 并如实回 keyguardCleared: false；旋转命令对；Harmony 未知显示状态拒绝切换且零写入。
 - 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 52 项。无设备实例；折叠（依赖 iOS coredevice/companion）、窗口列举、TV 专项按键仍待迁移。
+
+### P16 · 受控 exec 逃生舱（命令级验证）
+
+- 从原 gateway device-exec 迁入 argv 校验（非空/≤64/字符串/无 NUL/≤4096）与只读判定：只认 `shell <只读二进制>` 形状（dumpsys/getprop/ls 等 + pm list/path、settings get、bm dump 白名单子命令），任何 shell 元字符一律拒——host 侧 execFile 不过 shell 不代表设备端 sh 不解释。误判代价是把只读拼成 `dumpsys battery; reboot`，默认拒。
+- `facet_<platform>_exec`（--control 装配）：argv 直传平台工具，host 补设备寻址（`resolvedArgv` 审计回显，不含二进制路径）；只读形态免 task/lease（占用者不因读一行版本号被拒），非只读与 perform 同一使用权门（guard/lease 目标/到期/可见性/Harmony 探针）。非 0 退出按设备侧事实返回 exitCode/stderr，不当调用失败；受限执行器 4 MiB 超限整体报错（与旧仓截断+标志不同，如实记录）。timeout 1000..120000ms。
+- 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 53 项（device-management 新增 1 项：只读判定 8 组正反例、argv 校验 5 组、三平台 resolvedArgv）。无设备实例；定位（geo）、其余平台诊断待迁。
