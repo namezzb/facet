@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import WebSocket from 'ws';
 import { FacetError } from '../../contracts/errors.js';
-import { sdkReadMethods, type ReadOptions, type SdkIdentity, type SdkReadMethod } from '../../contracts/sdk.js';
+import { decodeSdkIdentity, sdkReadMethods, type ReadOptions, type SdkIdentity, type SdkReadMethod } from '../../contracts/sdk.js';
 
 export interface SdkOptions {
   url: string;
@@ -19,13 +19,6 @@ function record(value: unknown): value is Record<string, unknown> {
 function positive(value: number, name: string): number {
   if (!Number.isSafeInteger(value) || value <= 0) throw new FacetError('E_CONFIG', `${name} must be a positive integer`);
   return value;
-}
-function identity(value: unknown): SdkIdentity {
-  if (!record(value) || !['deviceType', 'appBundleId', 'stableDeviceId'].every(key => typeof value[key] === 'string' && value[key].length > 0)
-    || !['screenWidth', 'screenHeight', 'screenScale'].every(key => typeof value[key] === 'number' && Number.isFinite(value[key]) && value[key] > 0)) {
-    throw new FacetError('E_SDK_IDENTITY', 'SDK identity is missing required device, app or screen fields');
-  }
-  return value as SdkIdentity;
 }
 
 /** Owns one connection epoch. Reconnection creates a new instance; pending requests are never replayed. */
@@ -93,7 +86,7 @@ export class SdkSocket {
       signal.addEventListener('abort', aborted, { once: true });
       if (signal.aborted) aborted();
     });
-    this.info = identity(await this.read('getDeviceInfo', {}, { signal }));
+    this.info = decodeSdkIdentity(await this.read('getDeviceInfo', {}, { signal }));
   }
 
   describe() {

@@ -6,7 +6,7 @@
 
 ## 当前工作
 
-- 独立运行骨架与 SDK 直连已通过实例验收；下一项是原生观测与节点查询。
+- 独立运行骨架、SDK 直连与 iOS 原生观测已通过实例验收；下一项是节点查询插件。
 - 原始参考：coowise2 `cf21b70aca77c2fc8b5d1a461fbe3c9cce4e26e4` 上的新运行骨架；不链接旧 Server/Gateway。
 - 先实现 SDK 直连，再观测查询、证据、CLI、设备检查器；每个插件通过实例后再推进下一个。
 
@@ -18,6 +18,8 @@
 | K1 | 多作用域、调用身份/期限/取消、在途任务排空、跨进程边界 | 待实现 |
 | P01 | SDK 连接：连接生命周期、请求关联、超时取消、断线清理、真实 App 信息 | 平台部分通过：iOS |
 | P02 | 观测与查询：快照、身份、树/detail/selector/hit-test、几何/来源/未知值 | 待实现 |
+| P02a | iOS 观测插件：full/minimal、不可变快照、来源/host/坐标、未知事实、内存上限 | 实例通过 |
+| P02b | 查询插件：selector、strict、detail、几何候选、离线快照 | 待实现 |
 | P03 | 证据存储：快照/文件引用、历史、导入导出、保留策略、离线读取 | 待实现 |
 | P04 | CLI/MCP：一致工具契约、结构化输出、诊断、取消 | 待实现 |
 | P05 | Web 检查器：树/截图/选择/属性/关联数据、运行态管理 | 待实现 |
@@ -61,3 +63,10 @@
 - `pnpm exec vitest run test/sdk-ws.test.ts`：7 项通过，覆盖真实 WebSocket 帧、乱序响应、取消/超时、在途上限、只读方法限制、断线、协议错误、资源回滚与新会话。
 - `node scripts/smoke-sdk.mjs --url ws://127.0.0.1:47300 --app com.coowise.demo.coowise`：专用 Facet-Dev 模拟器（iOS 26.5）、源码构建 Demo、SDK 1.0.2、402×874；身份读取、清理、旧引用拒绝、新会话均 PASS。
 - 完全直连 SDK，不运行旧 Server/Gateway。连接恢复显式重启插件，未发任何设备写请求。Android/Harmony 真端验证留待对应平台插件；原生 SDK 尚未迁入本仓。
+
+### P02a · iOS 原生观测
+
+- `pnpm exec vitest run test/observe-ios.test.ts`：6 项，验证来源/host 关联、screen-logical 坐标、unknown、扩展字段、schema/预算拒绝、快照副本隔离、容量与字节上限、取消和依赖恢复。
+- `node scripts/smoke-observe.mjs --url ws://127.0.0.1:47300 --app com.coowise.demo.coowise`：真实 Demo full/minimal 各 154 个节点；唯一引用、缓存不可变、依赖恢复换会话均 PASS。
+- 每次捕获重新读取设备信息，共享一次 deadline；不把连接时缓存的屏幕尺寸视为当前尺寸。原始节点属性和 envelope 扩展完整保留，其他平台 schema 明确拒绝。
+- P02 整体仍未完成：查询、完整渲染语义与其余平台分别后续验收。截图通过独立媒体/证据能力接入，当前快照是结构观测。
