@@ -43,7 +43,7 @@
 | P22 | 自动化：locator/断言、Vitest/Playwright fixtures、租约、trace 与报告 | Locator/轮询断言/trace/vitest harness 已迁（离线实例通过）；live 动作租约桥接待设备验证；Playwright adapter、录制转测试代码待迁 |
 | P23 | 插件分发：安装/更新/审批/回滚、懒激活、Panel/overlay、secret/fetch/存储 | 登记目录与审批状态机已接入（register/approve/enable/rollback/remove，目录锁+原子写）；外部代码装载/懒激活/扩展槽位待实现 |
 | P24 | 远程：device-host/client、Hub/relay、共享、认证与所有权 | 待实现 |
-| P25 | 运维：依赖准备、版本目录、升级预检/维护/恢复、主机升级、guides | 待实现 |
+| P25 | 运维：依赖准备、版本目录、升级预检/维护/恢复、主机升级、guides | 版本目录与升级预检已接入（版本比较/严格解析/渠道选择/TTL 缓存/退避，loopback HTTP 实例通过）；依赖准备/维护/恢复/主机升级/guides 待迁 |
 | N01 | Android SDK：原生采集/输入/截图/生命周期、业务中立扩展点 | 请求插件已接线、AAR 编译通过；后端抽离/设备验收待完成 |
 | N02 | iOS SDK：原生采集/输入/截图/生命周期、业务中立扩展点 | 领域请求插件已接线、Simulator 编译通过；资源抽离/设备验收待完成 |
 | N03 | Harmony SDK：ArkUI/窗口/输入/截图、业务中立扩展点 | 领域请求插件已接线、HAR 编译通过；异步后端抽离/设备验收待完成 |
@@ -311,3 +311,9 @@
 - `facet_review_anchor` / `facet_review_anchor_remove`：把一条走查关联到 facet_video_package 视频证据的某一时刻，经 reviews 契约的受信 `setExtension` 写入独占槽 `ext['facet.recording']`（videoEvidenceId+atMs+snapshotId+可选 note）。工具不能伪造任意扩展命名空间——槽名固定，值的形状（视频证据存在、为视频包、atMs 在 manifest.durationMs 内）由插件写入前校验；revision 冲突按走查既有语义拒绝。
 - 锚是关联声明不是事实断言：抽帧/核验用 facet_video_frame；走查导出包含 ext（随记录序列化）。
 - 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 66 项（新增 1 项：构造视频包证据→设锚/时长越界拒绝/非视频证据拒绝/旧 revision 冲突/读取/移除后 ext 清空）。截图烧录/裁剪依赖图像合成（原实现用 sharp，Facet 未引入），后续批次再定方案。
+
+### P25 · 版本目录与升级预检（loopback 实例通过）
+
+- 从原 protocol release-catalog/ReleaseCatalogClient 迁入收窄版本：纯算法（semver+beta 序号比较——正式版>beta、带 commit sha 的源码构建不可比；目录严格解析——draft 不得发布、版本不重复、字段逐项校验；更新选择——渠道匹配〔beta 渠道可见 stable〕、ready only、requirements 过滤〔平台/Node 最低版不满足则不推荐但 available 照实〕）+ 目录传输语义（HTTPS 或 loopback HTTP、无凭据、5s 超时、4 MiB 上限、TTL 5 分钟、在途去重、失败 30 秒退避且 force 不越过退避）。
+- `facet_upgrade_check`：目录 URL 显式传入或 FACET_RELEASE_CATALOG_URL；不可比版本如实标注「没法判断」（currentVersionComparable false + available null），不冒充「没有新版」。**只读声明**：不下载、不安装、不执行目录内容。原实现的 npm 包名单/companionApps/devicePayloads 等旧仓专有字段未迁。
+- 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 69 项（新增 3 项：版本比较/选择/解析拒绝 20+ 断言；loopback 目录实例〔URL 校验含凭据与非 loopback HTTP 拒绝、available/recommended、TTL 内零重复请求、不可比标注〕；失败路径〔500 记录 error、fresh false、退避内 force 亦不发请求〕）。依赖准备/维护恢复/主机升级/guides 待迁；真实发布目录未接入。
