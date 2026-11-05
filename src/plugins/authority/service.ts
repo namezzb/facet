@@ -187,11 +187,13 @@ export class AuthorityService implements Authority {
     });
   }
   unview(proof: TaskProof, id: string) { return this.run(tx => { const task = this.authenticate(tx, proof); tx.state.viewers = tx.state.viewers.filter(v => v.task !== task.id || v.target !== id); }); }
-  guard<T>(proof: TaskProof, lease: LeaseGrant, operation: () => Promise<T>): Promise<T> {
+  guard<T>(proof: TaskProof, lease: LeaseGrant, operation: (current: LeaseGrant) => Promise<T>): Promise<T> {
     return this.run(tx => {
-      this.valid(tx, proof, lease); this.signal.throwIfAborted();
+      const task = this.valid(tx, proof, lease); this.signal.throwIfAborted();
+      const current = structuredClone(tx.store.exportState().leases.find(([id]) => id === lease.deviceId)![1]);
+      current.expiresAt = Math.min(current.expiresAt, task.expiresAt);
       // No await between final fence validation and dispatch. Native/remote fencing is a separate capability.
-      return tx.lock.commit(operation);
+      return tx.lock.commit(() => operation(current));
     });
   }
 }

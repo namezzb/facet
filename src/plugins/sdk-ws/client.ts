@@ -5,6 +5,7 @@ import { decodeSdkIdentity, sdkReadMethods, type ReadOptions, type SdkIdentity, 
 
 export interface SdkOptions {
   url: string;
+  enableInput?: boolean;
   connectTimeoutMs?: number;
   requestTimeoutMs?: number;
   maxPending?: number;
@@ -96,6 +97,16 @@ export class SdkSocket {
 
   async read(method: SdkReadMethod, params: Record<string, unknown> = {}, options: ReadOptions = {}): Promise<unknown> {
     if (!sdkReadMethods.includes(method)) throw new FacetError('E_SDK_METHOD', 'Method is outside the read-only contract');
+    return this.request(method, params, options, false);
+  }
+
+  /** Private adapter surface, never published as an unguarded runtime service. */
+  input(params: Record<string, unknown>, options: ReadOptions): Promise<unknown> {
+    if (!this.options.enableInput) throw new FacetError('E_SDK_READ_ONLY', 'Input is not enabled in this profile');
+    return this.request('inputCommand', params, options, true);
+  }
+
+  private async request(method: string, params: Record<string, unknown>, options: ReadOptions, write: boolean): Promise<unknown> {
     if (options.signal?.aborted) throw new FacetError('E_CANCELLED', 'SDK read cancelled before dispatch');
     const ws = this.socket;
     if (this.closed || ws?.readyState !== WebSocket.OPEN) throw new FacetError('E_SDK_CLOSED', 'SDK connection is not ready');
@@ -106,20 +117,22 @@ export class SdkSocket {
     if (Buffer.byteLength(payload) > this.maxPayload) throw new FacetError('E_SDK_SIZE', 'Request exceeds payload limit');
     return new Promise((resolve, reject) => {
       let done = false;
+      let dispatched = false;
       const finish = (error?: Error, result?: unknown) => {
         if (done) return;
         done = true;
         clearTimeout(timer);
         options.signal?.removeEventListener('abort', aborted);
         this.pending.delete(tag);
-        error ? reject(error) : resolve(result);
+        if (error && write && dispatched) reject(new FacetError('E_SDK_DELIVERY_UNKNOWN', 'Input may have executed; do not automatically retry', { method, tag, cause: error.message }));
+        else error ? reject(error) : resolve(result);
       };
       const aborted = () => finish(new FacetError('E_CANCELLED', 'SDK read cancelled; remote work may already have started', { method, tag }));
       const timer = setTimeout(() => finish(new FacetError('E_SDK_TIMEOUT', 'SDK read deadline exceeded', { method, tag })), timeoutMs);
       this.pending.set(tag, { finish });
       options.signal?.addEventListener('abort', aborted, { once: true });
       if (options.signal?.aborted) { aborted(); return; }
-      try { ws.send(payload, error => { if (error) finish(new FacetError('E_SDK_SEND', error.message)); }); }
+      try { dispatched = true; ws.send(payload, error => { if (error) finish(new FacetError('E_SDK_SEND', error.message)); }); }
       catch (error) { finish(new FacetError('E_SDK_SEND', String(error))); }
     });
   }

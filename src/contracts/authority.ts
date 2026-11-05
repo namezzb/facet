@@ -27,6 +27,6 @@ export interface Authority {
   view(task: TaskProof, target: string, ttlSeconds?: number): Promise<void>;
   unview(task: TaskProof, target: string): Promise<void>;
   /** Local dispatch boundary. Holds arbitration while one bounded operation runs; no automatic retries. */
-  guard<T>(task: TaskProof, lease: LeaseGrant, operation: () => Promise<T>): Promise<T>;
+  guard<T>(task: TaskProof, lease: LeaseGrant, operation: (current: LeaseGrant) => Promise<T>): Promise<T>;
 }
 export const authority: ServiceRef<Authority> = { name: 'facet.authority' };

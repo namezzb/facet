@@ -1,14 +1,14 @@
 # 实现与验收账本
 
-目标：ARCHITECTURE.md 的完整通用能力，按插件逐个实现、实例验收、提交并推送。
+目标：ARCHITECTURE.md 的完整通用能力。当前按用户最新指示快速批量迁移核心代码、编译后提交推送，实例与回归统一后置。
 
-状态：待实现 / 实施中 / 实例通过 / 平台部分通过。只有具体能力与对应验证均完成才升级状态。
+状态：待实现 / 已迁代码待统一验证 / 实例通过 / 平台部分通过。代码迁入、编译通过和设备验收分别记录。
 
 ## 当前工作
 
 - 独立运行骨架、SDK 直连、iOS 原生观测、离线查询和证据存储已通过实例验收；CLI/MCP 与真实设备 Web 检查器已通过实例；本机使用权已通过跨进程实例；下一项是受控动作。
 - 原始参考：coowise2 `cf21b70aca77c2fc8b5d1a461fbe3c9cce4e26e4` 上的新运行骨架；不链接旧 Server/Gateway。
-- 先实现 SDK 直连，再观测查询、证据、CLI、设备检查器；每个插件通过实例后再推进下一个。
+- 当前批次先迁受控动作与离线分析，再迁端侧模块；不再逐插件停下来执行设备测试。
 
 ## 完整功能范围
 
@@ -24,7 +24,7 @@
 | P04 | CLI/MCP：一致工具契约、结构化输出、诊断、取消 | 实例通过：当前已迁能力 |
 | P05 | Web 检查器：树/截图/选择/属性/关联数据、运行态管理 | 实例通过：iOS，只读基础检查；完整关联语义待 P12 |
 | P06 | 使用权：claim/release、续租/fence、任务所有权、排队/观众 | 实例通过：共享本机目录；执行端 fence 待原生/远程插件 |
-| P07 | 动作：语义定位、重验证、输入/按键/焦点、等待、取消、回执与结果未知 | 待实现 |
+| P07 | 动作：语义定位、重验证、输入/按键/焦点、等待、取消、回执与结果未知 | 迁移中：原生输入已接线，待统一验证 |
 | P08 | 发现与能力：USB/网络/配对、多 App 关联、readiness、健康、doctor | 待实现 |
 | P09 | App 生命周期：安装/卸载/启动/停止/列表、包源、校验 | 待实现 |
 | P10 | 设备与窗口：唤醒/旋转/重启/折叠/窗口/TV 焦点等平台能力 | 待实现 |
@@ -107,3 +107,9 @@
 - `pnpm typecheck && pnpm build`；2 项高风险测试通过（身份/持久 fence/任务清理；取消过期旧 ticket 不能释放同 owner 的新 fence）。
 - `node scripts/smoke-authority.mjs --url ws://127.0.0.1:47300 --app com.coowise.demo.coowise`：12 个独立 CLI 子进程共享 ledger，真实 SDK 读取通过 guard 派发，跨进程冲突/续租/FIFO/观众/旧 fence 拒绝/TTL/任务关闭均 PASS。
 - 保证范围为同一机器、同一 authority directory 的调用方；SDK 尚无远端 fence 校验，其他主机或绕过 Facet 的客户端不受此锁约束。`--control` 在设备离线时仍能管理任务；离线证据 profile 不需要装此插件。受控写入接线属于 P07。
+
+### P07a · 受控 SDK 输入（待统一验证）
+
+- 迁移 iOS `inputCommand` 语义，接入 Facet authority；每次写入前重读设备身份、校验真实 lease 到期时间、session 和 native runtimeId。
+- 支持 tap/doubleTap/longPress/swipe/text/key/dismissKeyboard；WebSocket 写入发送后遇到取消、超时、断线统一报告 unknown，不自动重放；明确区分 SDK acknowledged 与任务验证成功。
+- CLI/MCP 共用 `facet_input`。本批仅 `pnpm typecheck && pnpm build` 通过；未执行新设备写入、未跑回归。框架虚拟节点输入和远端 fence 仍未覆盖。
