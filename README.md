@@ -64,6 +64,7 @@ pnpm facet --control tools
 - 受控输入与动作：`facet_input`、`facet_action`、`facet_wait`。
 - 离线分析：`facet_spacing`、`facet_associated`、`facet_visual`、`facet_diff`、`facet_design_tokens`。
 - SDK 扩展：`facet_sdk_read`、`facet_capabilities`、`facet_capability_invoke`。
+- 媒体与事件：`facet_media_capture` 保存短时 JPEG/H.264 原始帧证据；`facet_events` 查询当前连接的有界事件缓冲。
 - 四端原生源码与业务扩展边界：[sdk/README.md](sdk/README.md)。
 - 按需设备发现：`--platform-tools` 加载 Android / Harmony / iOS Simulator 的清单与 doctor 插件；默认无轮询。
 
@@ -87,3 +88,5 @@ pnpm facet --platform-tools --control tools
 三个平台均提供 `facet_<平台>_target` / `apps`；加 `--control` 后提供 `manage`，接收 install/launch/stop/uninstall 和平台支持的 wake/sleep/rotate。先用 `target` 的 authorityTarget 取得 lease，再把 task/lease/target/operation 交给 manage。安装支持本地 APK/HAP 或已解包的 Simulator `.app`，文件可附 SHA-256。
 
 当前租约按明确的平台 serial 仲裁，尚未与 SDK 自报 ID、USB/网络别名归并；不能宣称所有连接共享同一物理设备租约。新命令待设备验证，acknowledged 仅表示命令返回；发送后失败保留 unknown，无自动重试或请求去重。
+
+媒体采集需 SDK 的 task/lease，默认 2 秒、最多 30 帧/8 MiB。可调整 durationMs/configuration/maxFrames/maxBytes；结束后尝试 stopLiveView，返回 stopAcknowledged、实际 codec/backend 和缺帧计数。证据附件包含原始帧及 media.json，可通过已有证据工具读取/导出。树与媒体分别采集；目前未封装播放文件或提供持续预览。事件缓冲适合常驻 MCP，会话重建后游标重置，不主动开启原生日志。

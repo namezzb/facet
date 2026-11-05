@@ -208,8 +208,8 @@ Web 的 Panel / overlay 通过可声明的扩展槽位接入，页面选择的�
 | 已实现 | 两个 profile；示例时钟/消费者；loopback HTTP 和运行态 UI 插件；独立启动、复用、停止，不接旧 Core/Gateway |
 | 已验证 | 迁移前已有 13 项包测试和浏览器验证；新仓逐项验证记录见 PROGRESS.md |
 | 已新增 | SDK WebSocket 直连、iOS 原生观测、离线节点查询、证据文件/ZIP、CLI/MCP 统一工具目录、真实设备 Web 检查器、本机持久租约/FIFO/任务身份；真实 Demo 验收与平台范围见 PROGRESS.md |
-| 已迁代码待统一验证 | 受控输入/语义动作/等待、边距/关联数据/视觉事实/diff、设计 Token、四端原生 SDK 源码、原生能力发现与调用桥 |
-| 尚待完成 | 原生细粒度插件拆分与构建、跨平台装配、媒体/系统设备工作流、权限隔离、多作用域、跨进程协议、外部插件分发及其余产品功能 |
+| 已迁代码待统一验证 | 受控输入/语义动作/等待、离线分析/设计 Token、三端观测与原生请求插件、平台清单/App 管理、限时媒体帧证据、SDK 事件缓冲；原生构建范围见 PROGRESS.md |
+| 尚待完成 | 原生异步资源进一步拆分、完整媒体/系统设备工作流、权限隔离、多作用域、跨进程协议、外部插件分发及其余产品功能 |
 
 代码位置：[`runtime/contracts.ts`](src/runtime/contracts.ts) 定义插件接入面，[`runtime/host.ts`](src/runtime/host.ts) 封装运行机制，[`plugins/`](src/plugins) 放能力，[`profiles.ts`](src/profiles.ts) 做装配，[`main.ts`](src/main.ts) 负责启动。
 

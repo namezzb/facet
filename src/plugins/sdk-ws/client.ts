@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import WebSocket from 'ws';
 import { FacetError } from '../../contracts/errors.js';
 import { decodeSdkIdentity, sdkReadMethods, type ReadOptions, type SdkIdentity, type SdkReadMethod } from '../../contracts/sdk.js';
+import type { SdkMessage } from '../../contracts/streams.js';
 
 export interface SdkOptions {
   url: string;
   expectedApp?: string;
   enableInput?: boolean;
   enableCapabilities?: boolean;
+  enableMedia?: boolean;
   connectTimeoutMs?: number;
   requestTimeoutMs?: number;
   maxPending?: number;
@@ -36,6 +38,8 @@ export class SdkSocket {
   private readonly maxPending: number;
   private readonly maxPayload: number;
   private closed = false;
+  private readonly listeners = new Set<(message: SdkMessage) => void>();
+  private readonly listenerCleanup = new Set<() => void>();
 
   constructor(private readonly options: SdkOptions) {
     const url = new URL(options.url);
@@ -53,13 +57,25 @@ export class SdkSocket {
     if (signal.aborted) throw new FacetError('E_CANCELLED', 'Connection cancelled before dispatch');
     const ws = this.socket = new WebSocket(this.options.url, { handshakeTimeout: this.connectTimeout, maxPayload: this.maxPayload, perMessageDeflate: false });
     ws.on('error', error => this.rejectAll(new FacetError('E_SDK_SOCKET', error.message)));
-    ws.on('close', () => this.rejectAll(new FacetError('E_SDK_CLOSED', 'SDK connection closed')));
+    ws.on('close', () => {
+      this.rejectAll(new FacetError('E_SDK_CLOSED', 'SDK connection closed'));
+      this.emit({ kind: 'closed', sessionId: this.sessionId, receivedAt: new Date().toISOString(), reason: 'SDK connection closed' });
+      for (const dispose of [...this.listenerCleanup]) dispose();
+    });
     ws.on('message', (data, binary) => {
-      if (binary) return; // Media requires its own stream contract; never treat binary as an RPC reply.
+      if (binary) {
+        const bytes = Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data as ArrayBuffer);
+        this.emit({ kind: 'binary', sessionId: this.sessionId, receivedAt: new Date().toISOString(), bytes });
+        return;
+      }
       try {
         const message: unknown = JSON.parse(data.toString());
         if (!record(message)) throw new Error('Expected an object');
-        if (message.type === 'event') return;
+        if (message.type === 'event') {
+          if (typeof message.event !== 'string' || !message.event || !Object.hasOwn(message, 'data')) throw new Error('Invalid SDK event envelope');
+          this.emit({ kind: 'event', sessionId: this.sessionId, receivedAt: new Date().toISOString(), name: message.event, data: message.data });
+          return;
+        }
         if (message.type !== 'response' || !Number.isSafeInteger(message.tag)) throw new Error('Invalid response envelope');
         const request = this.pending.get(message.tag as number);
         if (!request) return; // Late response after timeout/cancellation.
@@ -98,6 +114,27 @@ export class SdkSocket {
     return { sessionId: this.sessionId, connected: !this.closed && this.socket?.readyState === WebSocket.OPEN, pending: this.pending.size, identity: structuredClone(this.info) };
   }
 
+  listen(listener: (message: SdkMessage) => void, lifetime: AbortSignal, filter: { binary?: boolean; names?: readonly string[]; excludeNames?: readonly string[] } = {}): void {
+    filter = structuredClone(filter);
+    lifetime.throwIfAborted();
+    if (this.closed || this.socket?.readyState !== WebSocket.OPEN) throw new FacetError('E_SDK_CLOSED', 'SDK connection is not ready');
+    if (this.listeners.size >= 16) throw new FacetError('E_SDK_LISTENERS', 'SDK listener limit reached');
+    const wrapped = (message: SdkMessage) => {
+      if (message.kind === 'binary' && !filter.binary) return;
+      if (message.kind === 'event' && (filter.names && !filter.names.includes(message.name) || filter.excludeNames?.includes(message.name))) return;
+      listener(structuredClone(message));
+    };
+    const dispose = () => { this.listeners.delete(wrapped); this.listenerCleanup.delete(dispose); lifetime.removeEventListener('abort', dispose); };
+    this.listeners.add(wrapped); this.listenerCleanup.add(dispose);
+    lifetime.addEventListener('abort', dispose, { once: true });
+  }
+
+  private emit(message: SdkMessage): void {
+    for (const listener of this.listeners) {
+      try { listener(message); } catch { /* A consumer cannot terminate the shared SDK/RPC connection. */ }
+    }
+  }
+
   async read(method: SdkReadMethod, params: Record<string, unknown> = {}, options: ReadOptions = {}): Promise<unknown> {
     if (!sdkReadMethods.includes(method)) throw new FacetError('E_SDK_METHOD', 'Method is outside the read-only contract');
     return this.request(method, params, options, false);
@@ -112,6 +149,11 @@ export class SdkSocket {
   invokeCapability(params: Record<string, unknown>, options: ReadOptions): Promise<unknown> {
     if (!this.options.enableCapabilities) throw new FacetError('E_SDK_READ_ONLY', 'Native capabilities are not enabled');
     return this.request('devicePluginInvoke', params, options, true);
+  }
+
+  media(method: 'startLiveView' | 'stopLiveView' | 'requestKeyframe', params: Record<string, unknown>, options: ReadOptions): Promise<unknown> {
+    if (!this.options.enableMedia) throw new FacetError('E_SDK_READ_ONLY', 'Media control is not enabled');
+    return this.request(method, params, options, true);
   }
 
   private async request(method: string, params: Record<string, unknown>, options: ReadOptions, write: boolean): Promise<unknown> {
@@ -132,7 +174,7 @@ export class SdkSocket {
         clearTimeout(timer);
         options.signal?.removeEventListener('abort', aborted);
         this.pending.delete(tag);
-        if (error && write && dispatched) reject(new FacetError('E_SDK_DELIVERY_UNKNOWN', 'Input may have executed; do not automatically retry', { method, tag, cause: error.message }));
+        if (error && write && dispatched) reject(new FacetError('E_SDK_DELIVERY_UNKNOWN', 'Request may have executed; do not automatically retry', { method, tag, cause: error.message }));
         else error ? reject(error) : resolve(result);
       };
       const aborted = () => finish(new FacetError('E_CANCELLED', 'SDK read cancelled; remote work may already have started', { method, tag }));
@@ -148,6 +190,8 @@ export class SdkSocket {
   async close(): Promise<void> {
     this.closed = true;
     this.rejectAll(new FacetError('E_SDK_CLOSED', 'SDK plugin stopped'));
+    this.emit({ kind: 'closed', sessionId: this.sessionId, receivedAt: new Date().toISOString(), reason: 'SDK plugin stopped' });
+    for (const dispose of [...this.listenerCleanup]) dispose();
     const ws = this.socket;
     if (!ws || ws.readyState === WebSocket.CLOSED) return;
     await new Promise<void>(resolve => {

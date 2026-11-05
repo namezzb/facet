@@ -22,6 +22,9 @@ import { platformPlugin } from './plugins/platform/index.js';
 import { platformToolsPlugin } from './plugins/tools/platform.js';
 import { deviceManagementPlugin } from './plugins/device-management/index.js';
 import { deviceManagementToolsPlugin } from './plugins/tools/device-management.js';
+import { eventsPlugin } from './plugins/events/index.js';
+import { mediaPlugin } from './plugins/media/index.js';
+import { eventsToolsPlugin, mediaToolsPlugin } from './plugins/tools/streams.js';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
@@ -31,7 +34,7 @@ export function agentProfile(options: { directory: string; sdkUrl?: string; expe
     plugins.push(platformPlugin(platform), platformToolsPlugin(platform), deviceManagementPlugin(platform, options.control), deviceManagementToolsPlugin(platform, options.control));
   }
   if (options.sdkUrl || options.control) plugins.push(authorityPlugin({ directory: options.authorityDirectory ?? resolve(homedir(), '.facet/control') }), authorityToolsPlugin());
-  if (options.sdkUrl) plugins.push(sdkPlugin({ url: options.sdkUrl, enableInput: true, enableCapabilities: true, ...(options.expectedApp ? { expectedApp: options.expectedApp } : {}) }), observeSdkPlugin(), liveToolsPlugin(options), inputToolsPlugin(), actionsPlugin(resolve(options.directory, 'actions')), actionToolsPlugin(), sdkToolsPlugin());
+  if (options.sdkUrl) plugins.push(sdkPlugin({ url: options.sdkUrl, enableInput: true, enableCapabilities: true, enableMedia: true, ...(options.expectedApp ? { expectedApp: options.expectedApp } : {}) }), observeSdkPlugin(), liveToolsPlugin(options), inputToolsPlugin(), actionsPlugin(resolve(options.directory, 'actions')), actionToolsPlugin(), sdkToolsPlugin(), eventsPlugin(), eventsToolsPlugin(), mediaPlugin(), mediaToolsPlugin());
   return plugins;
 }
 
