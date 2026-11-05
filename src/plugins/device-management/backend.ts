@@ -40,6 +40,10 @@ export async function prepareOperation(target: DeviceTarget, operation: DeviceOp
     case 'wake': case 'sleep':
       if (target.platform === 'ios-simulator') throw new FacetError('E_DEVICE_UNSUPPORTED', 'Simulator power control requires its native device provider');
       break;
+    case 'reboot':
+      // 重启是破坏性操作：发送后设备离线属预期结果，回执 acknowledged 不代表已重新可用。
+      if (target.platform !== 'android' && target.platform !== 'harmony') throw new FacetError('E_DEVICE_UNSUPPORTED', 'Reboot requires an Android or Harmony device');
+      break;
     case 'install': {
       if (typeof operation.path !== 'string' || operation.path.includes('\0')) throw new FacetError('E_INSTALL_PATH', 'Expected a local artifact path');
       const originalPath = await realpath(operation.path); const info = await stat(originalPath);
@@ -95,6 +99,10 @@ export async function runOperation(target: DeviceTarget, op: DeviceOperation, re
       await write(['shell', 'hidumper', '-s', 'DisplayManagerService', '-a', `-motion,${op.orientation === 'portrait' ? '0' : '1'}`]);
     }
     return { requestedOrientation: op.orientation };
+  }
+  if (op.kind === 'reboot') {
+    await write(android ? ['reboot'] : ['shell', 'reboot'], 30000);
+    return { dispatched: true };
   }
   if (android) {
     await write(['shell', 'input', 'keyevent', op.kind === 'wake' ? '224' : '223']);

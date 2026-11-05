@@ -15,7 +15,8 @@ export type DeviceOperation =
   | { kind: 'stop' | 'uninstall'; bundleId: string }
   | { kind: 'install'; path: string; sha256?: string }
   | { kind: 'wake' | 'sleep' }
-  | { kind: 'rotate'; orientation: 'portrait' | 'landscape' };
+  | { kind: 'rotate'; orientation: 'portrait' | 'landscape' }
+  | { kind: 'reboot' };
 export interface DeviceOperationRequest { target: DeviceTarget; task: TaskProof; lease: LeaseGrant; operation: DeviceOperation }
 export interface DeviceOperationReceipt {
   state: 'acknowledged' | 'not-dispatched' | 'unknown';

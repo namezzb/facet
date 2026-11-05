@@ -28,7 +28,7 @@
 | P07 | 动作：语义定位、重验证、输入/按键/焦点、等待、取消、回执与结果未知 | 迁移中：原生输入已接线，待统一验证 |
 | P08 | 发现与能力：USB/网络/配对、多 App 关联、readiness、健康、doctor | Android/Harmony/Simulator/真机 iOS 清单与 doctor 已接线；配对/SDK 发现等待实现，统一验证后置 |
 | P09 | App 生命周期：安装/卸载/启动/停止/列表、包源、校验 | Android/Harmony/Simulator 基础命令和本地制品校验已接线，统一验证后置；真机 iOS/远程包源等待迁 |
-| P10 | 设备与窗口：唤醒/旋转/重启/折叠/窗口/TV 焦点等平台能力 | Android/Harmony 电源/旋转已接线，统一验证后置；其余待迁 |
+| P10 | 设备与窗口：唤醒/旋转/重启/折叠/窗口/TV 焦点等平台能力 | Android/Harmony 电源/旋转与 TV 键唤醒/锁屏清理已接线，reboot 已接入（命令级 fixture 验证）；折叠/窗口/其余待迁 |
 | P11 | 视觉与渲染：样式/字体/布局、遮挡/输入/绘制事实、裁剪/取色/测距/diff | 边距/视觉事实/diff 已迁；其余待实现，统一验证后置 |
 | P12 | 关联数据：self/subtree、共享数据、来源、未知扩展数据保留 | 已迁代码待统一验证 |
 | P13 | LiveView：编码/降级、有界队列、音频、触点、媒体诊断 | 限时原生帧采集/证据已接线，统一验证后置；持续播放/系统流/完整音频触点待迁 |
@@ -261,3 +261,9 @@
 - PluginContext 新增 `task(label, body)`：插件把在途工作登记到运行时；body 收到独立 AbortSignal（卸载开始即中止）。卸载顺序为插件自身 effect（LIFO）先释放资源，随后 drain effect 中止全部在途任务并等待 settle，之后 fiber 才宣告 stopped；`setEnabled` 返回即代表任务已收口。
 - 卸载中拒绝新任务（沿用服务失效检查）；任务失败只传播给调用方，不阻塞卸载；再启用守卫同时检查残留资源与残留任务。运行时快照每插件新增 `inFlight` 标签列表，诊断可回答"哪些工作尚未排空"。
 - 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 48 项（host 测试新增 2 项：中止后收尾才宣告 disabled、任务失败传播不阻塞卸载）。调用信封（跨插件调用身份/期限）、多作用域与跨进程边界仍是 K1 剩余范围。
+
+### P10 · 设备重启与唤醒序列命令级验证
+
+- DeviceOperation 新增 `reboot`：Android `adb reboot`、Harmony `hdc shell reboot`；Simulator 与真机 iOS 明确拒绝（E_DEVICE_UNSUPPORTED）。重启是破坏性写入：工具沿用 task/lease 校验、无自动重试；命令发出后设备离线属预期，acknowledged 不代表已重新可用。
+- 新增 `test/device-management.test.ts`（4 项命令级 fixture）：reboot 两端 argv、Simulator 拒绝；唤醒序列回归——锁屏且可无凭据清除时 keyevent 224 → dumpsys window → dumpsys trust → wm dismiss-keyguard → 复读，需凭据时只发 224 并如实回 keyguardCleared: false；旋转命令对；Harmony 未知显示状态拒绝切换且零写入。
+- 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 52 项。无设备实例；折叠（依赖 iOS coredevice/companion）、窗口列举、TV 专项按键仍待迁移。
