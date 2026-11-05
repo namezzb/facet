@@ -8,6 +8,8 @@ interface RecordState {
   fiber?: Fiber;
   error: string | null;
   resources: Set<string>;
+  tasks: Set<{ label: string; promise: Promise<unknown> }>;
+  taskControllers: Set<AbortController>;
 }
 
 const states: Record<number, string> = {
@@ -32,7 +34,7 @@ export class Runtime {
         if (providers.has(ref.name)) throw new Error(`Duplicate provider: ${ref.name}`);
         providers.set(ref.name, definition.id);
       }
-      this.records.set(definition.id, { definition, enabled: false, generation: 0, error: null, resources: new Set() });
+      this.records.set(definition.id, { definition, enabled: false, generation: 0, error: null, resources: new Set(), tasks: new Set(), taskControllers: new Set() });
     }
     const visit = (id: string, path: string[]) => {
       if (path.includes(id)) throw new Error(`Dependency cycle: ${[...path, id].join(' → ')}`);
@@ -60,6 +62,12 @@ export class Runtime {
     const abort = new AbortController();
     const generation = ++record.generation;
     ctx.effect(() => () => abort.abort(), 'invocation lifetime');
+    // Unload order: plugin effects (LIFO) release their resources, then this drain aborts
+    // in-flight tasks and waits for them to settle before the fiber is declared stopped.
+    ctx.effect(() => async () => {
+      for (const controller of record.taskControllers) controller.abort();
+      await Promise.allSettled([...record.tasks].map(task => task.promise));
+    }, 'in-flight tasks');
     const valid = (setup = false) => {
       if (abort.signal.aborted || generation !== record.generation
         || (ctx.fiber.state !== FiberState.ACTIVE && !(setup && ctx.fiber.state === FiberState.LOADING))) {
@@ -113,6 +121,26 @@ export class Runtime {
         }, label);
       },
       log: message => this.log(record.definition.id, message),
+      task: <T>(label: string, body: (signal: AbortSignal) => Promise<T>): Promise<T> => {
+        valid(true);
+        if (typeof label !== 'string' || !label) throw new Error('Task label must be a non-empty string');
+        const controller = new AbortController();
+        const onAbort = () => controller.abort();
+        abort.signal.addEventListener('abort', onAbort, { once: true });
+        record.taskControllers.add(controller);
+        const entry: { label: string; promise: Promise<unknown> } = { label, promise: Promise.resolve() };
+        entry.promise = (async () => {
+          try { return await body(controller.signal); }
+          finally {
+            abort.signal.removeEventListener('abort', onAbort);
+            record.taskControllers.delete(controller);
+            record.tasks.delete(entry);
+            this.log(record.definition.id, `task settled: ${label}`);
+          }
+        })();
+        record.tasks.add(entry);
+        return entry.promise as Promise<T>;
+      },
     };
   }
 
@@ -134,7 +162,7 @@ export class Runtime {
       if (!record) throw new Error(`Unknown plugin: ${id}`);
       if (!enabled && record.definition.pinned) throw new Error('The active profile pins this plugin');
       if (record.enabled === enabled) return;
-      if (enabled && record.resources.size) throw new Error('Previous resources have not been released');
+      if (enabled && (record.resources.size || record.tasks.size)) throw new Error('Previous resources or tasks have not been released');
       record.error = null;
       if (!enabled) {
         await record.fiber?.dispose();
@@ -185,7 +213,7 @@ export class Runtime {
       provides: record.definition.provides.map(ref => ref.name),
       requires: record.definition.requires.map(ref => ref.name),
       missing: record.definition.requires.filter(ref => !this.root.get(ref.name, true)).map(ref => ref.name),
-      resources: [...record.resources], error: record.error,
+      resources: [...record.resources], inFlight: [...record.tasks].map(task => task.label), error: record.error,
     }));
     return { profile: this.profile, ready: !this.stopping && plugins.every(p => !p.enabled || p.state === 'active'), plugins, events: [...this.events] };
   }

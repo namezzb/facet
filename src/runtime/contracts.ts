@@ -9,6 +9,12 @@ export interface PluginContext {
   use<T extends object>(ref: ServiceRef<T>): T;
   provide<T extends object>(ref: ServiceRef<T>, value: T): void;
   effect(label: string, setup: () => () => void | Promise<void>): void;
+  /**
+   * Register in-flight work. Unload aborts the signal, stops accepting new tasks,
+   * and waits for registered tasks to settle before the plugin is declared stopped.
+   * Task failure propagates to the caller only; it never blocks unload.
+   */
+  task<T>(label: string, body: (signal: AbortSignal) => Promise<T>): Promise<T>;
   log(message: string): void;
 }
 
@@ -38,6 +44,8 @@ export interface RuntimeSnapshot {
     requires: string[];
     missing: string[];
     resources: string[];
+    /** Labels of in-flight tasks; answers "what work has not drained yet". */
+    inFlight: string[];
     error: string | null;
   }>;
   events: Array<{ at: string; plugin: string; message: string }>;

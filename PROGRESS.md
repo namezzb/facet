@@ -16,7 +16,7 @@
 | ID | 能力与验收范围 | 状态 |
 |---|---|---|
 | K0 | 单作用域运行内核、依赖图、生命周期、清理、旧引用、诊断 | 实例通过 |
-| K1 | 多作用域、调用身份/期限/取消、在途任务排空、跨进程边界 | 待实现 |
+| K1 | 多作用域、调用身份/期限/取消、在途任务排空、跨进程边界 | 在途任务登记/中止/排空已实现（含诊断与再启用守卫）；调用信封、多作用域、跨进程边界待实现 |
 | P01 | SDK 连接：连接生命周期、请求关联、超时取消、断线清理、真实 App 信息 | 平台部分通过：iOS |
 | P02 | 观测与查询：快照、身份、树/detail/selector/hit-test、几何/来源/未知值 | 平台部分通过；完整渲染语义待 P11 |
 | P02a | SDK 观测插件：full/minimal、不可变快照、来源/host/坐标、未知事实、内存上限 | iOS 既有实例通过；Android/Harmony 已接线待验证 |
@@ -255,3 +255,9 @@
 - 轮询断言 `expect(locator)`（web-first 风格）：toBeVisible/toBeHidden/toBeEnabled/toBeDisabled/toBeFocused/toHaveText/toContainText/toHaveValue/toHaveCount（含 eq/gte/lte/gt/lt），`.not` 取反；状态未知（null）判未满足，不当真值。
 - `src/testing/index.ts` vitest harness `createFacetHarness`：复用 agentProfile 同一装配；`evidenceScreen(id)` 离线绑定固定证据（断言/查询），live `screen()` 每次重新捕获并把 tap/fill 等经 actions 契约派发（创建任务、claim/续租、requestId 每次唯一、排队如实抛错）；`harness.step` 自定义步骤入 trace，stop() 写 `automation/trace-*.json` 报告（目录名非 UUID，不干扰证据存储扫描）。离线 Screen 无动作后端，调用明确报 E_AUTOMATION_NO_BACKEND。
 - 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 46 项（新增 `test/automation.test.ts` 2 项：strict/过滤/nth/or/可见性事实/超时文案/离线动作拒绝；断言集含取反与未知状态、trace 报告落盘）。live 动作、租约桥接与真实设备断言未验证；Playwright adapter、失败证据自动归档、录制转测试代码待后续批次。
+
+### K1 · 在途任务排空（实例通过）
+
+- PluginContext 新增 `task(label, body)`：插件把在途工作登记到运行时；body 收到独立 AbortSignal（卸载开始即中止）。卸载顺序为插件自身 effect（LIFO）先释放资源，随后 drain effect 中止全部在途任务并等待 settle，之后 fiber 才宣告 stopped；`setEnabled` 返回即代表任务已收口。
+- 卸载中拒绝新任务（沿用服务失效检查）；任务失败只传播给调用方，不阻塞卸载；再启用守卫同时检查残留资源与残留任务。运行时快照每插件新增 `inFlight` 标签列表，诊断可回答"哪些工作尚未排空"。
+- 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 48 项（host 测试新增 2 项：中止后收尾才宣告 disabled、任务失败传播不阻塞卸载）。调用信封（跨插件调用身份/期限）、多作用域与跨进程边界仍是 K1 剩余范围。

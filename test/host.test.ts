@@ -93,4 +93,41 @@ describe('plugin runtime boundary', () => {
     await expect(runtime.setEnabled('example.clock',true)).rejects.toThrow('stopping');
     expect(runtime.snapshot().plugins.every(p => p.resources.length===0)).toBe(true);
   });
+  it('aborts and drains in-flight tasks before declaring the plugin stopped', async () => {
+    let aborted = false; let finished = false; let held: (() => void) | undefined;
+    const runtime = host([plugin('worker', { load: async () => ({ activate(ctx) {
+      void ctx.task('long read', async signal => {
+        await new Promise<void>(resolve => {
+          signal.addEventListener('abort', () => { aborted = true; resolve(); }, { once: true });
+          held = resolve;
+        });
+        await new Promise(resolve => setTimeout(resolve, 12));
+        finished = true;
+      }).catch(() => {});
+    } }) })]);
+    await runtime.start();
+    expect(runtime.snapshot().plugins[0]).toMatchObject({ state: 'active', inFlight: ['long read'] });
+    const disabling = runtime.setEnabled('worker', false);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    // 卸载中：新任务被拒，旧任务中止后仍给收尾时间。
+    expect(aborted).toBe(true); expect(finished).toBe(false);
+    expect(runtime.snapshot().plugins[0]?.inFlight).toEqual(['long read']);
+    await disabling;
+    expect(finished).toBe(true);
+    expect(runtime.snapshot().plugins[0]).toMatchObject({ state: 'disabled', inFlight: [] });
+  });
+  it('propagates task failure to the caller without blocking unload, and re-enable guards leftovers', async () => {
+    let failure: Promise<unknown> | undefined;
+    const runtime = host([plugin('worker', { load: async () => ({ activate(ctx) {
+      const task = ctx.task('boom', () => Promise.reject(new Error('task failed')));
+      task.catch(() => {}); // 立即挂接，避免窗口期未处理拒绝
+      failure = task;
+    } }) })]);
+    await runtime.start();
+    await expect(failure).rejects.toThrow('task failed');
+    expect(runtime.snapshot().plugins[0]?.inFlight).toEqual([]);
+    await runtime.setEnabled('worker', false);
+    await runtime.setEnabled('worker', true);
+    expect(runtime.snapshot().plugins[0]?.state).toBe('active');
+  });
 });
