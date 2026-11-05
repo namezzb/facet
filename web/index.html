@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Facet · 运行态</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar"><div class="brand"><span class="logo">F</span><strong>Facet</strong></div><span class="connection" id="connection">连接中</span></header>
+  <main>
+    <div class="heading"><div><span class="eyebrow">PLUGIN RUNTIME · 起步版本</span><h1>一个小内核，按需组合。</h1><p>这是正在运行的插件骨架。试着停用时钟，看看依赖它的消费者如何变化。</p></div><span class="profile">inspector</span></div>
+    <div id="error" role="alert" hidden></div>
+    <section class="metrics" aria-label="运行概况"><div><span>活跃插件</span><strong id="active">—</strong></div><div><span>插件资源</span><strong id="resources">—</strong></div><div><span>运行时间</span><strong id="uptime">—</strong></div><div><span>运行引擎</span><strong class="engine">Cordis <small>4.0.0-rc.12</small></strong></div></section>
+    <div class="layout">
+      <section class="panel"><div class="sectionTitle"><h2>已装配插件</h2><span id="readiness" class="muted">读取中</span></div><div id="plugins" aria-live="polite"><p class="loading">正在读取运行时…</p></div></section>
+      <aside>
+        <section class="panel"><div class="sectionTitle"><h2>服务调用</h2><span class="tag">示例</span></div><div class="flow"><span>时钟</span><span aria-hidden="true">→</span><span>消费者</span></div><p class="muted">通过声明的服务依赖读取当前时间和计数。</p><button class="primary" id="invoke" type="button" disabled>调用示例</button><pre id="result" aria-live="polite">等待调用</pre></section>
+        <section class="architecture"><h2>架构，只看这三层</h2><ol><li><strong>运行时</strong><span>绑定服务、管理生命周期、回收资源。</span></li><li><strong>插件</strong><span>提供能力、声明依赖；这个页面也是插件。</span></li><li><strong>装配</strong><span>决定启用哪些插件；空装配不启动 HTTP。</span></li></ol><p class="muted">下一步：通过新插件接入现有 SDK。设备、Gateway、relay 尚未装配。</p></section>
+      </aside>
+    </div>
+    <section class="panel events"><div class="sectionTitle"><h2>生命周期记录</h2><span class="muted">最近 10 条</span></div><ol id="events"><li class="muted">等待事件</li></ol></section>
+    <footer><span>本地运行 · 单一主机进程</span><span id="process">读取中</span></footer>
+  </main>
+</body>
+</html>

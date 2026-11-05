@@ -1,0 +1,94 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { runtimeControl, type PluginContext } from '../runtime/contracts.js';
+
+export interface InspectorOptions {
+  port: number;
+  instanceId: string;
+  shutdownToken: string;
+  onReady(url: string): void;
+  onStop(): void;
+  /** The example route is injected by the profile, not known to the runtime. */
+  readExample(): unknown;
+}
+
+export function createInspector(options: InspectorOptions): { activate(ctx: PluginContext): Promise<void> } {
+  return {
+    async activate(ctx) {
+      const runtime = ctx.use(runtimeControl);
+      let origin = '';
+      const json = (res: ServerResponse, code: number, value: unknown) => {
+        res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(value));
+      };
+      const body = async (req: IncomingMessage): Promise<unknown> => {
+        if (!req.headers['content-type']?.startsWith('application/json')) throw new Error('JSON required');
+        let text = '';
+        for await (const chunk of req) {
+          text += String(chunk);
+          if (Buffer.byteLength(text) > 4096) throw new Error('Request too large');
+        }
+        return JSON.parse(text) as unknown;
+      };
+      const assets: Record<string, [string, string]> = {
+        '/': ['index.html', 'text/html; charset=utf-8'],
+        '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+        '/style.css': ['style.css', 'text/css; charset=utf-8'],
+      };
+      const server = createServer((req, res) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+        void (async () => {
+          if (`http://${req.headers.host}` !== origin || (req.headers.origin && req.headers.origin !== origin)
+            || req.headers['sec-fetch-site'] === 'cross-site') return json(res, 403, { error: 'Local same-origin access only' });
+          const pathname = new URL(req.url ?? '/', origin).pathname;
+          if (req.method === 'GET' && pathname === '/api/status') {
+            return json(res, 200, { ...runtime.snapshot(), instanceId: options.instanceId, pid: process.pid, uptime: process.uptime() });
+          }
+          if (req.method === 'GET' && pathname === '/api/example') return json(res, 200, { value: options.readExample() ?? null });
+          if (req.method === 'POST' && pathname.startsWith('/api/plugins/')) {
+            const input = await body(req);
+            if (!input || typeof input !== 'object' || !('enabled' in input) || typeof input.enabled !== 'boolean') {
+              return json(res, 400, { error: 'enabled must be a boolean' });
+            }
+            await runtime.setEnabled(decodeURIComponent(pathname.slice('/api/plugins/'.length)), input.enabled);
+            return json(res, 200, runtime.snapshot());
+          }
+          if (req.method === 'POST' && pathname === '/api/shutdown') {
+            if (req.headers['x-runtime-token'] !== options.shutdownToken) return json(res, 403, { error: 'Invalid shutdown token' });
+            await body(req);
+            json(res, 200, { stopping: true });
+            setImmediate(options.onStop);
+            return;
+          }
+          const asset = assets[pathname];
+          if (req.method === 'GET' && asset) {
+            const data = await readFile(new URL(`../../web/${asset[0]}`, import.meta.url));
+            res.writeHead(200, { 'Content-Type': asset[1], 'Cache-Control': 'no-store' });
+            res.end(data);
+            return;
+          }
+          json(res, 404, { error: 'Not found' });
+        })().catch(error => json(res, 400, { error: error instanceof Error ? error.message : String(error) }));
+      });
+      server.requestTimeout = 5000;
+      server.headersTimeout = 5000;
+      ctx.effect('inspector HTTP listener', () => () => new Promise<void>((resolve, reject) => {
+        if (!server.listening) return resolve();
+        server.close(error => error ? reject(error) : resolve());
+        server.closeIdleConnections();
+      }));
+      await new Promise<void>((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(options.port, '127.0.0.1', () => {
+          server.off('error', reject);
+          const address = server.address();
+          if (!address || typeof address === 'string') return reject(new Error('No TCP address'));
+          origin = `http://127.0.0.1:${address.port}`;
+          resolve();
+        });
+      });
+      options.onReady(origin);
+    },
+  };
+}

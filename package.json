@@ -1,0 +1,27 @@
+{
+  "name": "facet",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Facet 插件运行时与设备研发工具",
+  "engines": {
+    "node": ">=20.6"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "start": "node dist/main.js",
+    "dev": "node scripts/start.mjs",
+    "smoke": "node scripts/smoke-runtime.mjs"
+  },
+  "dependencies": {
+    "cordis": "4.0.0-rc.12"
+  },
+  "packageManager": "pnpm@10.11.0",
+  "devDependencies": {
+    "@types/node": "20.19.9",
+    "typescript": "5.8.3",
+    "vitest": "3.2.4"
+  }
+}
