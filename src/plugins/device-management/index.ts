@@ -40,6 +40,7 @@ export function deviceManagementPlugin(platform: PlatformKind, enableControl = f
           },
           perform(request, options = {}) {
             backend.validateTarget(request.target, platform); const selected = structuredClone(request);
+            if (pending.size >= 4) throw new FacetError('E_DEVICE_BUSY', 'At most four App/management operations may run per platform plugin');
             return track((async (): Promise<DeviceOperationReceipt> => {
               const startedAt = new Date().toISOString(); const steps: DeviceOperationReceipt['steps'] = [];
               let issued = false; let receipt: DeviceOperationReceipt | undefined; let prepared: Awaited<ReturnType<typeof backend.prepareOperation>> | undefined;
@@ -47,8 +48,6 @@ export function deviceManagementPlugin(platform: PlatformKind, enableControl = f
               try {
                 if (!control) throw new FacetError('E_CONTROL_DISABLED', 'Load the authority/control profile before device writes');
                 const signal = operationSignal(options);
-                prepared = await backend.prepareOperation(selected.target, selected.operation, signal);
-                const operation = prepared.operation;
                 await control.guard(selected.task, selected.lease, async current => {
                   if (current.deviceId !== platformAuthorityTarget(selected.target)) throw new FacetError('E_DEVICE_LEASE_TARGET', 'Lease belongs to a different platform target');
                   const remainingLease = current.expiresAt - Date.now();
@@ -56,9 +55,11 @@ export function deviceManagementPlugin(platform: PlatformKind, enableControl = f
                   const dispatchSignal = AbortSignal.any([signal, AbortSignal.timeout(Math.ceil(remainingLease))]);
                   const inventory = await discovery.inventory({ signal: dispatchSignal });
                   const device = inventory.devices.find(row => row.serial === selected.target.serial);
-                  if (!device || !['online', 'unknown'].includes(device.state)) throw new FacetError('E_DEVICE_UNAVAILABLE', 'Target is absent, offline or unauthorized');
+                  if (!device || (device.state !== 'online' && !(platform === 'harmony' && device.state === 'unknown'))) throw new FacetError('E_DEVICE_UNAVAILABLE', 'Target is absent, offline or unauthorized');
                   const read = await backend.deviceRunner(selected.target, processes.executor(dispatchSignal));
                   if (platform === 'harmony' && (await read(['shell', 'echo', 'facet_probe'])).trim() !== 'facet_probe') throw new FacetError('E_DEVICE_CHANNEL', 'Harmony shell authorization/health is not proven');
+                  prepared = await backend.prepareOperation(selected.target, selected.operation, dispatchSignal);
+                  const operation = prepared.operation;
                   const write: typeof read = async (args, timeoutMs) => {
                     dispatchSignal.throwIfAborted();
                     if (Date.now() >= current.expiresAt) throw new FacetError('E_FENCE_STALE', 'Lease expired before a device command');
