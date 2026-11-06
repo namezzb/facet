@@ -152,7 +152,45 @@ async function selectReview(id) {
     });
     section.append(frameButton, frameHost);
     detail.append(section);
+  } else {
+    // 设锚表单：选择视频证据与时刻；值形状由服务校验（非视频证据/超时长如实报错）。
+    const section = el('div', undefined, 'anchor');
+    section.append(el('strong', '锚定到录制视频'));
+    const select = document.createElement('select');
+    for (const record of records) { const option = el('option', `${record.id.slice(0, 8)}${record.title ? ` · ${record.title}` : ''}`); option.value = record.id; select.append(option); }
+    const atMs = document.createElement('input'); atMs.type = 'number'; atMs.min = 0; atMs.value = 0; atMs.placeholder = '时刻 ms';
+    const note = document.createElement('input'); note.type = 'text'; note.maxLength = 512; note.placeholder = '备注（可选）';
+    const setButton = el('button', '设锚');
+    setButton.addEventListener('click', async () => {
+      try {
+        await call('facet_review_anchor', { id: review.id, revision: review.revision, videoEvidenceId: select.value, atMs: Number(atMs.value), ...(note.value ? { note: note.value } : {}) });
+        await selectReview(review.id);
+      } catch (error) { showError(error); }
+    });
+    section.append(el('p', '关联声明：锚=视频证据+时刻，抽帧才取实际画面。', 'hint'), select, atMs, note, setButton);
+    detail.append(section);
   }
+  // 烧录导出：全部走查的 SVG 标注烧进截图，产物是新证据（原图不动）。
+  const burnSection = el('div', undefined, 'anchor');
+  burnSection.append(el('strong', '烧录标注到截图'));
+  const burnButton = el('button', '生成烧录图');
+  const burnHost = el('div', undefined, 'anchor-frame');
+  burnButton.addEventListener('click', async () => {
+    burnHost.replaceChildren(el('p', '正在烧录全部走查标注…', 'hint'));
+    try {
+      const burned = await call('facet_review_burn', { evidenceId: current.summary.id });
+      const image = await call('facet_evidence_asset', { id: burned.evidence.id, name: 'burned.png' });
+      const img = document.createElement('img');
+      img.src = `data:${image.mimeType};base64,${image.base64}`;
+      img.alt = '烧录标注的截图';
+      const link = document.createElement('a');
+      link.href = img.src; link.download = `facet-burned-${current.summary.id.slice(0, 8)}.png`;
+      link.textContent = '下载烧录图';
+      burnHost.replaceChildren(img, link);
+    } catch (error) { burnHost.replaceChildren(); showError(error); }
+  });
+  burnSection.append(burnButton, burnHost);
+  detail.append(burnSection);
   const verify = el('div', undefined, 'verify');
   verify.append(el('strong', '人工复核（本机受信入口，user 身份）'));
   const note = document.createElement('input'); note.id = 'verify-note'; note.placeholder = '复核结论备注'; note.maxLength = 8192;
