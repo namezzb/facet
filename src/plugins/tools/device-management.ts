@@ -12,6 +12,8 @@ const operation = { oneOf: [
   object({ kind: { const: 'install' }, path: text, sha256: { type: 'string', pattern: '^[a-fA-F0-9]{64}$' } }, ['kind', 'path']),
   object({ kind: { enum: ['wake', 'sleep', 'reboot'] } }, ['kind']),
   object({ kind: { const: 'rotate' }, orientation: { enum: ['portrait', 'landscape'] } }, ['kind', 'orientation']),
+  object({ kind: { const: 'setLocation' }, latitude: { type: 'number', minimum: -90, maximum: 90 }, longitude: { type: 'number', minimum: -180, maximum: 180 } }, ['kind', 'latitude', 'longitude']),
+  object({ kind: { const: 'resetLocation' } }, ['kind']),
 ] };
 
 export function deviceManagementToolsPlugin(platform: ManagedPlatformKind, enableControl = false): PluginDefinition {
@@ -28,7 +30,7 @@ export function deviceManagementToolsPlugin(platform: ManagedPlatformKind, enabl
       ctx.use(toolCatalog).register([
         ...base,
         ...(enableControl ? [
-          { name: `facet_${prefix}_manage`, description: `执行一次安装/卸载/启动/停止${platform === 'ios-usb' ? '（go-ios 通道，不支持电源/旋转/重启）' : '/唤醒/休眠/旋转/重启'}。需 task 与平台 target 的 lease；无自动重试或请求去重。acknowledged 仅表示命令返回，unknown 必须先核对设备状态${platform === 'android' ? '；重启发送后设备离线属预期' : ''}。`, inputSchema: object({ target, task: object({ id: text, token: text }, ['id', 'token']), lease: { type: 'object' }, operation }, ['target', 'task', 'lease', 'operation']), annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true }, run: (a: Record<string, unknown>, signal: AbortSignal) => service.perform(a as unknown as DeviceOperationRequest, { signal }) },
+          { name: `facet_${prefix}_manage`, description: `执行一次安装/卸载/启动/停止${platform === 'ios-usb' ? '（go-ios 通道另支持定位模拟/重置，不支持电源/旋转/重启）' : '/唤醒/休眠/旋转/重启'}。需 task 与平台 target 的 lease；无自动重试或请求去重。acknowledged 仅表示命令返回，unknown 必须先核对设备状态${platform === 'android' ? '；重启发送后设备离线属预期' : ''}。`, inputSchema: object({ target, task: object({ id: text, token: text }, ['id', 'token']), lease: { type: 'object' }, operation }, ['target', 'task', 'lease', 'operation']), annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true }, run: (a: Record<string, unknown>, signal: AbortSignal) => service.perform(a as unknown as DeviceOperationRequest, { signal }) },
           { name: `facet_${prefix}_exec`, description: `受控设备命令逃生舱：argv 直传平台工具（host 补设备寻址，不过宿主 shell）。长尾兜底，不是语义化原语的替代品。${platform === 'ios-usb' ? 'go-ios 无 shell 只读形态，一律要求 task 与 lease' : '只读形态（shell + 只读二进制，无 shell 元字符）免 task/lease；其余按写入要求 task 与 lease'}。非 0 退出是设备侧事实；resolvedArgv 为审计而回显。`, inputSchema: object({ target, argv: { type: 'array', items: { type: 'string', maxLength: 4096 }, minItems: 1, maxItems: 64 }, task: object({ id: text, token: text }, ['id', 'token']), lease: { type: 'object' }, timeoutMs: { type: 'integer', minimum: 1000, maximum: 120000 } }, ['target', 'argv']), annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true }, run: (a: Record<string, unknown>, signal: AbortSignal) => service.exec(a as unknown as Parameters<typeof service.exec>[0], { signal }) },
         ] : []),
       ], ctx.signal);

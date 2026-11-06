@@ -49,6 +49,8 @@ export function iosUsbDeviceManagementPlugin(enableControl = false): PluginDefin
                     case 'stop': return ['kill', requireIdentifier(op.bundleId, 'bundleId')];
                     case 'uninstall': return ['uninstall', requireIdentifier(op.bundleId, 'bundleId')];
                     case 'install': return ['install', `--path=${op.path}`];
+                    case 'setLocation': return ['setlocation', `--lat=${op.latitude}`, `--lon=${op.longitude}`];
+                    case 'resetLocation': return ['resetlocation'];
                     default: throw new FacetError('E_DEVICE_UNSUPPORTED', 'Physical iOS power/rotation/reboot is not part of the go-ios App channel');
                   }
                 };

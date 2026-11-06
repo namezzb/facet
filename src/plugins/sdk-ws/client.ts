@@ -157,7 +157,7 @@ export class SdkSocket {
     return this.request(method, params, options, true);
   }
 
-  debug(method: 'setDebugLease' | 'releaseDebugLease' | 'handleDebugWatcher' | 'setDesignMode', params: Record<string, unknown>, options: ReadOptions): Promise<unknown> {
+  debug(method: 'setDebugLease' | 'releaseDebugLease' | 'handleDebugWatcher' | 'setDesignMode' | 'setWindowSecureBypass' | 'setTouchVisualizer' | 'setConsoleCapture', params: Record<string, unknown>, options: ReadOptions): Promise<unknown> {
     if (!this.options.enableDebug) throw new FacetError('E_SDK_READ_ONLY', 'Debug control is not enabled');
     return this.request(method, params, options, true);
   }

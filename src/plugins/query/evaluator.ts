@@ -39,7 +39,8 @@ function values(node: ObservedNode, by: MatchField): string[] {
   return typeof value === 'string' ? [value] : [];
 }
 function state(node: ObservedNode, key: StateField): boolean | null {
-  if (key === 'visible' || key === 'occluded') throw new FacetError('E_SELECTOR_STATE_NOT_OBSERVABLE', `${key} requires a rendering/input evidence provider`);
+  if (key === 'visible') return typeof node.attributes.effectiveVisible === 'boolean' ? node.attributes.effectiveVisible : node.state.localHidden === true ? false : null;
+  if (key === 'occluded') return typeof node.attributes.occluded === 'boolean' ? node.attributes.occluded : null;
   const value = Object.hasOwn(node.state, key) ? node.state[key as keyof ObservedNode['state']] : node.attributes[key === 'longClickable' ? 'longClick' : key];
   return typeof value === 'boolean' ? value : null;
 }
@@ -77,7 +78,6 @@ export function evaluate(snapshot: Observation, selector: Selector): ObservedNod
           if (!object(expr.state)) bad('Expected state map');
           for (const [key, value] of Object.entries(expr.state)) {
             if (!states.includes(key) || typeof value !== 'boolean') bad('Unknown or invalid state');
-            if (key === 'visible' || key === 'occluded') throw new FacetError('E_SELECTOR_STATE_NOT_OBSERVABLE', `${key} requires a rendering/input evidence provider`);
           }
         }
         return;

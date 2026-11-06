@@ -15,6 +15,9 @@ export function debugToolsPlugin(): PluginDefinition {
             { type: 'object', properties: { kind: { const: 'release' }, feature: { enum: ['watcher', 'popupShield'] } }, required: ['kind', 'feature'], additionalProperties: false },
             { type: 'object', properties: { kind: { const: 'handleWatcher' } }, required: ['kind'], additionalProperties: false },
             { type: 'object', properties: { kind: { const: 'designMode' }, enabled: { type: 'boolean' }, ttlMs: { type: 'integer', minimum: 1, maximum: 60000 } }, required: ['kind', 'enabled', 'ttlMs'], additionalProperties: false },
+            { type: 'object', properties: { kind: { const: 'windowSecureBypass' }, enabled: { type: 'boolean' }, ttlMs: { type: 'integer', minimum: 1, maximum: 60000 } }, required: ['kind', 'enabled', 'ttlMs'], additionalProperties: false },
+            { type: 'object', properties: { kind: { const: 'touchVisualizer' }, config: { type: 'object' }, ttlMs: { type: 'integer', minimum: 1, maximum: 60000 } }, required: ['kind', 'config', 'ttlMs'], additionalProperties: false },
+            { type: 'object', properties: { kind: { const: 'consoleCapture' }, enabled: { type: 'boolean' }, ttlMs: { type: 'integer', minimum: 1, maximum: 60000 } }, required: ['kind', 'enabled', 'ttlMs'], additionalProperties: false },
           ] } }, required: ['task', 'lease', 'operation'], additionalProperties: false }, annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
           run: (args, signal) => debug.control({ ...args, sessionId: args.sessionId ?? sdk.describe().sessionId } as unknown as DebugRequest, { signal }) },
       ], ctx.signal);

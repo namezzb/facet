@@ -8,15 +8,15 @@
 
 - 骨架、iOS 只读链路、证据、CLI/MCP/Web、本机使用权已有实例证据。新批次已迁动作/分析、四端 SDK、平台工具、媒体/录制回放、日志/诊断、文件、调试与走查；这些新能力待统一验证。
 - 原始参考：coowise2 `cf21b70aca77c2fc8b5d1a461fbe3c9cce4e26e4` 上的新运行骨架；不链接旧 Server/Gateway。
-- 2026-11-06 按交接继续批量迁移：P20 世界画布与响应式工作台、P21 工作区/ACP Agent、P23 插件宿主资源、P24 带认证 device-host/远程 MCP、P25 指南与维护恢复暂存已接入。当前批次只做编译检查，产品、设备与完整回归统一后置。
-- 后续仍按功能域迁入代码、最小检查后提交推送。原生拆分和 B01 业务适配不进入通用仓；它们只通过现有插件协议接入，并须在对应业务仓与真实环境验收。
+- 2026-11-06 按交接完成通用主机侧长尾接线：actionability 证据、平台 readiness、公开 HTTPS 包源、轮询音视频/触点、逐步快照、录制转测试代码、Playwright fixture、持久日志/marker、iOS 定位与临时安全窗口/console 控制。当前批次只做编译检查，产品、设备与完整回归统一后置。
+- 通用迁移以“代码已接线”为阶段终点。原生专用驱动、K1 多作用域与 B01 业务适配不塞进 Core；折叠/复杂窗口/系统弹窗、Hub/relay、私有包源与业务能力经外部插件继续演进并在对应环境验收。
 
 ## 完整功能范围
 
 | ID | 能力与验收范围 | 状态 |
 |---|---|---|
 | K0 | 单作用域运行内核、依赖图、生命周期、清理、旧引用、诊断 | 实例通过 |
-| K1 | 多作用域、调用身份/期限/取消、在途任务排空、跨进程边界 | 在途任务登记/中止/排空与调用信封（ctx.call：调用身份/请求标识/事件日志/有界等待）已实现；多作用域、跨进程边界待实现 |
+| K1 | 多作用域、调用身份/期限/取消、在途任务排空、跨进程边界 | 在途任务排空与 ctx.call 已实现；remote CLI/MCP 已形成跨进程工具边界。多作用域服务可见性和通用服务 RPC 仍是内核后续项 |
 | P01 | SDK 连接：连接生命周期、请求关联、超时取消、断线清理、真实 App 信息 | 平台部分通过：iOS |
 | P02 | 观测与查询：快照、身份、树/detail/selector/hit-test、几何/来源/未知值 | 平台部分通过；完整渲染语义待 P11 |
 | P02a | SDK 观测插件：full/minimal、不可变快照、来源/host/坐标、未知事实、内存上限 | iOS 既有实例通过；Android/Harmony 已接线待验证 |
@@ -25,22 +25,22 @@
 | P04 | CLI/MCP：一致工具契约、结构化输出、诊断、取消 | 实例通过：当前已迁能力 |
 | P05 | Web 检查器：树/截图/选择/属性/关联数据、运行态管理 | 实例通过：iOS，只读基础检查；完整关联语义待 P12 |
 | P06 | 使用权：claim/release、续租/fence、任务所有权、排队/观众 | 实例通过：共享本机目录；执行端 fence 待原生/远程插件 |
-| P07 | 动作：语义定位、重验证、输入/按键/焦点、等待、取消、回执与结果未知 | 迁移中：原生输入已接线，待统一验证 |
-| P08 | 发现与能力：USB/网络/配对、多 App 关联、readiness、健康、doctor | Android/Harmony/Simulator/真机 iOS 清单与 doctor 已接线；ADB server ACK 失败当场取证已接入（inventory/doctor 错误详情携带证据）；配对/SDK 发现等待实现，统一验证后置 |
-| P09 | App 生命周期：安装/卸载/启动/停止/列表、包源、校验 | Android/Harmony/Simulator 基础命令和本地制品校验已接线；iOS 真机 go-ios launch/kill/uninstall 与 .ipa 安装已接入（命令级与装配级验证）；App 列表与远程包源待迁，统一验证后置 |
-| P10 | 设备与窗口：唤醒/旋转/重启/折叠/窗口/TV 焦点等平台能力 | Android/Harmony 电源/旋转与 TV 键唤醒/锁屏清理已接线，reboot 已接入（命令级 fixture 验证）；折叠/窗口/其余待迁 |
-| P11 | 视觉与渲染：样式/字体/布局、遮挡/输入/绘制事实、裁剪/取色/测距/diff | 边距/视觉事实/diff、截图取色（facet_pixel_color，像素级实例通过）已迁；遮挡/输入命中、样式/字体布局其余待实现，统一验证后置 |
+| P07 | 动作：语义定位、重验证、输入/按键/焦点、等待、取消、回执与结果未知 | 原生输入、strict 重定位、双帧稳定性、可见/启用/遮挡/可编辑/焦点/清空/派发证据与持久 requestId 回执已接线；设备验收后置 |
+| P08 | 发现与能力：USB/网络/配对、多 App 关联、readiness、健康、doctor | 四端清单/doctor/按 serial readiness 已接线；iOS USB readiness 实际探测配对通道，ADB ACK 失败携带现场证据。SDK endpoint 与物理别名归并由连接/设备插件分别证明 |
+| P09 | App 生命周期：安装/卸载/启动/停止/列表、包源、校验 | 三端基础命令、iOS 真机 go-ios、制品 SHA 校验与公开 HTTPS 内容寻址包源已接线；真机 App 列表维持明确 unsupported，私有包源外置插件化 |
+| P10 | 设备与窗口：唤醒/旋转/重启/折叠/窗口/TV 焦点等平台能力 | Android/Harmony 电源/旋转/重启与 TV 基础按键已接；折叠、复杂窗口和 TV 专用焦点依赖专用驱动，按平台外部插件接入，不进入通用 Core |
+| P11 | 视觉与渲染：样式/字体/布局、遮挡/输入/绘制事实、裁剪/取色/测距/diff | 样式/字体/布局原始属性与 paint/render/touch facts 保真输出；边距/diff/取色/裁剪已接。selector/actionability 仅消费 provider 明确给出的 effectiveVisible/occluded，不从缺失值推断 |
 | P12 | 关联数据：self/subtree、共享数据、来源、未知扩展数据保留 | 已迁代码待统一验证 |
-| P13 | LiveView：编码/降级、有界队列、音频、触点、媒体诊断 | 限时原生帧采集/证据已接线，统一验证后置；持续播放/系统流/完整音频触点待迁 |
-| P14 | 录制回放：操作时间线/快照、视频/抽帧/标注、导入导出、replay | 被动交互录制、离线时间线/候选导出、受控顺序回放、媒体帧→MP4 封装与按时刻抽帧已接线（JPEG/H.264 本机 ffmpeg 实例通过）；帧上标注/逐步快照合包待迁，设备验证后置 |
-| P15 | 日志文件：三端日志、过滤/轮转/离线 marker、文件传输与 scope | SDK 事件/三端限时日志/文件 scope 与受控传输已接线；持久轮转/marker/远程 upload 待迁，统一验证后置 |
-| P16 | 平台诊断：崩溃、进程、定位、受控 exec、底层工具就绪 | iOS 真机进程/崩溃列表与受控报告读取已接线；受控 exec 逃生舱已接入（只读判定命令级验证）；定位/其余平台待迁，统一验证后置 |
-| P17 | 调试控制：watcher、系统弹窗、popup shield、设计模式与保护状态租约 | 双端 App watcher/设计模式、iOS popup shield 临时租约已接线；系统弹窗/安全窗口/console 控制待迁，统一验证后置 |
+| P13 | LiveView：编码/降级、有界队列、音频、触点、媒体诊断 | 短时证据与轮询媒体会话均已接线；会话有界保留 JPEG/H.264/Opus 和 userInteraction/触点事件，显式 stop 收口。系统级流由平台媒体插件提供 |
+| P14 | 录制回放：操作时间线/快照、视频/抽帧/标注、导入导出、replay | 时间线/回放/MP4/抽帧/标注已接；录制可选最多 20 个逐步后置证据，并生成 Vitest/Playwright/standalone 候选代码；坐标步骤保留 TODO |
+| P15 | 日志文件：三端日志、过滤/轮转/离线 marker、文件传输与 scope | 三端限时日志与文件 scope 已接；持久会话支持 4 MiB 默认轮转、64 MiB 总上限、marker、游标回读和 ZIP 导出。远程上传由外部插件消费导出包 |
+| P16 | 平台诊断：崩溃、进程、定位、受控 exec、底层工具就绪 | iOS 真机进程/崩溃/受控报告、受控 exec、工具就绪与 go-ios 定位模拟/重置已接；其他平台专用诊断按 capability 插件扩展 |
+| P17 | 调试控制：watcher、系统弹窗、popup shield、设计模式与保护状态租约 | App watcher/popup shield/设计模式及带主机 TTL 的 touch visualizer、window secure bypass、console capture 已接；系统进程弹窗属于设备插件，不由 App SDK 冒充 |
 | P18 | 走查：标注/评论/状态、证据导出、复验关联 | 离线服务/CLI/MCP、形状绑定/测距、评论/状态/复验证据、SVG/完整包导入导出、走查 Web 界面（offline-review）、录制时间锚、截图烧录/裁剪（sharp，像素级实例通过）已接线 |
 | P19 | 设计 Token：catalog、匹配/归属、写死值证据、多模式版本、覆盖率 | 算法/工具/文件 catalog provider 与 CLI/MCP `--design-catalog` 装配已接线；消费界面待接（P20） |
 | P20 | 组织界面：多标签/快照、世界画布/泳道、设备墙、移动端布局 | 持久世界画布/泳道/设备槽/证据编排契约与 CLI/MCP 已接；工作台提供 Canvas/Workspace/Agents/Devices/Plugins 多标签、设备墙聚合与移动端布局；复杂画布编辑待产品验收 |
 | P21 | Agent：AgentChat、ACP/多 Agent、文件与 diff、会话和选择上下文 | 工作区文件/Git diff、外部 agents.json、ACP 多会话/转录/权限档位与 CLI/MCP 已接；工作台提供会话启动、对话、转录、取消与关闭；提问/逐项审批 UI、会话恢复与真实 Agent 验收后置 |
-| P22 | 自动化：locator/断言、Vitest/Playwright fixtures、租约、trace 与报告 | Locator/轮询断言/trace/vitest harness 已迁（离线实例通过）；live 动作租约桥接待设备验证；Playwright adapter、录制转测试代码待迁 |
+| P22 | 自动化：locator/断言、Vitest/Playwright fixtures、租约、trace 与报告 | Locator/轮询断言/trace/harness 已迁；Playwright 结构化 fixture、失败层级证据 ZIP、trace 附件和录制转测试代码已接线；live 设备验收后置 |
 | P23 | 插件分发：安装/更新/审批/回滚、懒激活、Panel/overlay、secret/fetch/存储 | 登记/审批/回滚/受信装载已接；manifest 权限驱动的私有 KV、Keychain/挂载 secret、HTTPS fetch、Panel/overlay 声明与工具目录已接线；按需 load 仍由显式工具触发，低信任进程隔离不在当前同进程宿主范围 |
 | P24 | 远程：device-host/client、Hub/relay、共享、认证与所有权 | `device-host` profile、非 loopback API token、remote CLI/MCP 已接线；写操作仍复用任务/lease 工具。Hub/relay 不作为 Core，团队共享与反向连接由外部插件实现 |
 | P25 | 运维：依赖准备、版本目录、升级预检/维护/恢复、主机升级、guides | 版本目录/升级预检、依赖就绪、内置 guides、64 MiB 有界备份与隔离恢复暂存已接；运行中不覆盖数据，主机二进制升级由外部分发器消费预检结果 |
@@ -48,7 +48,7 @@
 | N02 | iOS SDK：原生采集/输入/截图/生命周期、业务中立扩展点 | 领域请求插件已接线、Simulator 编译通过；资源抽离/设备验收待完成 |
 | N03 | Harmony SDK：ArkUI/窗口/输入/截图、业务中立扩展点 | 领域请求插件已接线、HAR 编译通过；异步后端抽离/设备验收待完成 |
 | N04 | 框架采集：WebView/Flutter/Compose/SwiftUI/自绘，分别记录平台覆盖 | 已迁源码；原生拆分/构建/设备验收待完成 |
-| B01 | 外部业务适配：OneArch/网络/Mock/埋点/路由/任务平台，真实业务独立 E2E | 待实现 |
+| B01 | 外部业务适配：OneArch/网络/Mock/埋点/路由/任务平台，真实业务独立 E2E | 通用仓只交付插件接入、权限与宿主资源；具体实现刻意留在业务插件仓，需真实业务独立 E2E |
 
 ## 验收记录
 
@@ -372,3 +372,11 @@
 - `device-host` 使用同一 profile 组合设备插件并导出工具目录；非 loopback 监听必须配置 bearer token。远程 CLI 与 MCP 都可携带 token 转发工具调用；Hub/relay 不进入 Core。
 - 新增内置 guides 与数据目录维护契约：备份有文件数/展开大小/压缩大小上限；恢复只校验并展开到隔离暂存目录，需停服务后人工切换，不在运行中覆盖活数据。
 - 本批按用户指示只执行 `pnpm typecheck`，未跑测试、浏览器、双机、设备或恢复演练。远程工作台目前不提供浏览器 token 注入，远程形态以 CLI/MCP 为主。
+
+### P07–P17 / P22 · 通用设备与自动化长尾收口（代码已接线，待统一验证）
+
+- 动作结果新增 actionability 证据：双帧稳定、可见、启用、遮挡、事件接收、可编辑、焦点、清空与派发均保留 `true / false / unknown`，查询和动作不拿缺失值补结论。
+- 四端平台增加按 serial readiness；公开 HTTPS 包源使用必填 SHA-256 和内容寻址缓存，拒绝私网地址与元数据越界路径。私有制品库仍通过外部插件接入。
+- 新增最长 60 秒的轮询媒体会话、有界音视频/触点缓冲、录制逐步证据、Vitest/Playwright/standalone 代码候选和 runner 无关 Playwright fixture。
+- 三端持久日志支持轮转、marker、游标回读与 ZIP 导出；iOS USB 增加定位模拟/重置；SDK 调试增加带宿主 TTL 回收的 touch visualizer、window secure bypass 与 console capture。
+- 本批按用户指示只执行 `pnpm typecheck`，未跑单测、build、浏览器、真实设备、真实网络下载、Playwright runner 或恢复演练。K1 多作用域/通用服务 RPC 是内核演进项；专用平台驱动与业务能力继续作为外部插件，不算 Core 迁移缺口。

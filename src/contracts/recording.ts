@@ -9,6 +9,8 @@ export interface RecordedInteraction {
   interaction: { kind: string; point?: { x: number; y: number }; direction?: string; distance?: number; text?: string; key?: string; [key: string]: unknown };
   /** A native hit target can suggest a selector, but it is never an execution authorization. */
   selector?: Record<string, unknown>;
+  /** Optional post-interaction evidence captured by the host; absent means not requested or not captured. */
+  afterEvidenceId?: string;
 }
 export interface RecordingDocument {
   schema: 'facet.recording.v1'; sessionId: string; startedAtMs: number; completedAtMs: number;
@@ -17,7 +19,7 @@ export interface RecordingDocument {
   coverage: 'received-sdk-events-only'; error?: string;
 }
 export interface RecordingCapture {
-  capture(request: { durationMs: number; limit?: number; title?: string }, options?: ReadOptions): Promise<{
+  capture(request: { durationMs: number; limit?: number; title?: string; captureSnapshots?: boolean; maxSnapshots?: number }, options?: ReadOptions): Promise<{
     sessionId: string; state: RecordingDocument['state']; steps: number; dropped: number; invalid: number; evidence: EvidenceSummary | null; error?: string; archiveError?: string;
   }>;
 }
@@ -25,5 +27,6 @@ export const recordingCapture: ServiceRef<RecordingCapture> = { name: 'facet.rec
 export interface RecordingAnalysis {
   timeline(id: string, atMs?: number): Promise<unknown>;
   replayCandidate(id: string): Promise<unknown>;
+  codegen(id: string, options?: { template?: 'vitest' | 'playwright' | 'standalone'; testName?: string; importFrom?: string }): Promise<{ source: string; steps: number; reviewRequired: true; warnings: string[] }>;
 }
 export const recordingAnalysis: ServiceRef<RecordingAnalysis> = { name: 'facet.recording.analysis' };

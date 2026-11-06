@@ -12,6 +12,7 @@ export function recordingAnalysisToolsPlugin(): PluginDefinition {
       ctx.use(toolCatalog).register([
         { name: 'facet_record_timeline', description: '读取证据 recording.json，按主机收件时间展示步骤，可查询 atMs 前后交互；不把它当作视频 PTS。', inputSchema: { type: 'object', properties: { id: { type: 'string' }, atMs: { type: 'number', minimum: 0 } }, required: ['id'], additionalProperties: false }, annotations: readOnly, run: a => analysis.timeline(a.id as string, a.atMs as number | undefined) },
         { name: 'facet_replay_export', description: '由录制交互生成待人工/Agent 审阅的回放候选。坐标、文本插入/替换和推断断言不能直接视为执行意图；不运行设备。', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false }, annotations: readOnly, run: a => analysis.replayCandidate(a.id as string) },
+        { name: 'facet_record_codegen', description: '把 recording.json 生成为 Vitest/Playwright/standalone TypeScript 候选；无稳定 selector 的步骤保留 TODO，不伪造可执行定位。', inputSchema: { type: 'object', properties: { id: { type: 'string' }, template: { enum: ['vitest', 'playwright', 'standalone'] }, testName: { type: 'string', maxLength: 256 }, importFrom: { type: 'string', maxLength: 1024 } }, required: ['id'], additionalProperties: false }, annotations: readOnly, run: a => analysis.codegen(a.id as string, { ...(typeof a.template === 'string' ? { template: a.template as 'vitest' | 'playwright' | 'standalone' } : {}), ...(typeof a.testName === 'string' ? { testName: a.testName } : {}), ...(typeof a.importFrom === 'string' ? { importFrom: a.importFrom } : {}) }) },
       ], ctx.signal);
     } }),
   };
@@ -23,8 +24,8 @@ export function recordingCaptureToolsPlugin(): PluginDefinition {
       const recording = ctx.use(recordingCapture);
       ctx.use(toolCatalog).register([{
         name: 'facet_record_events', description: '先采真实树，再被动订阅 userInteraction，保存 recording.json。仅覆盖 SDK 已启用的交互上报，零事件不代表没有交互；不安装 hook、不采视频。长录制需提高调用 timeout。',
-        inputSchema: { type: 'object', properties: { durationMs: { type: 'integer', minimum: 100, maximum: 60000 }, limit: { type: 'integer', minimum: 1, maximum: 2000 }, title: { type: 'string', maxLength: 256 } }, required: ['durationMs'], additionalProperties: false },
-        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }, run: (a, signal) => recording.capture(a as unknown as { durationMs: number; limit?: number; title?: string }, { signal }),
+        inputSchema: { type: 'object', properties: { durationMs: { type: 'integer', minimum: 100, maximum: 60000 }, limit: { type: 'integer', minimum: 1, maximum: 2000 }, title: { type: 'string', maxLength: 256 }, captureSnapshots: { type: 'boolean' }, maxSnapshots: { type: 'integer', minimum: 1, maximum: 20 } }, required: ['durationMs'], additionalProperties: false },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }, run: (a, signal) => recording.capture(a as unknown as { durationMs: number; limit?: number; title?: string; captureSnapshots?: boolean; maxSnapshots?: number }, { signal }),
       }], ctx.signal);
     } }),
   };

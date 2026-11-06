@@ -49,6 +49,14 @@ export async function prepareOperation(target: DeviceTarget, operation: DeviceOp
       // 重启是破坏性操作：发送后设备离线属预期结果，回执 acknowledged 不代表已重新可用。
       if (target.platform !== 'android' && target.platform !== 'harmony') throw new FacetError('E_DEVICE_UNSUPPORTED', 'Reboot requires an Android or Harmony device');
       break;
+    case 'setLocation':
+      if (target.platform !== 'ios-usb') throw new FacetError('E_DEVICE_UNSUPPORTED', 'Location simulation currently requires a physical iOS device');
+      if (!Number.isFinite(operation.latitude) || operation.latitude < -90 || operation.latitude > 90
+        || !Number.isFinite(operation.longitude) || operation.longitude < -180 || operation.longitude > 180) throw new FacetError('E_DEVICE_ARGS', 'latitude must be -90..90 and longitude -180..180');
+      break;
+    case 'resetLocation':
+      if (target.platform !== 'ios-usb') throw new FacetError('E_DEVICE_UNSUPPORTED', 'Location reset currently requires a physical iOS device');
+      break;
     case 'install': {
       if (typeof operation.path !== 'string' || operation.path.includes('\0')) throw new FacetError('E_INSTALL_PATH', 'Expected a local artifact path');
       const originalPath = await realpath(operation.path); const info = await stat(originalPath);
@@ -111,6 +119,7 @@ export async function runOperation(target: DeviceTarget, op: DeviceOperation, re
     await write(android ? ['reboot'] : ['shell', 'reboot'], 30000);
     return { dispatched: true };
   }
+  if (op.kind === 'setLocation' || op.kind === 'resetLocation') throw new FacetError('E_DEVICE_UNSUPPORTED', 'Location simulation is provided by the iOS USB plugin');
   if (android) {
     await write(['shell', 'input', 'keyevent', op.kind === 'wake' ? '224' : '223']);
     if (op.kind === 'sleep') return {};

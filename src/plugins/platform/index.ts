@@ -1,4 +1,4 @@
-import { platformDiscovery, type PlatformKind, type PlatformDevice, type PlatformDoctor } from '../../contracts/platform.js';
+import { platformDiscovery, type PlatformKind, type PlatformDevice, type PlatformDoctor, type PlatformDiscovery } from '../../contracts/platform.js';
 import type { ReadOptions } from '../../contracts/sdk.js';
 import { FacetError } from '../../contracts/errors.js';
 import type { PlatformExec } from '../../adapters/platform/process.js';
@@ -30,7 +30,7 @@ export function platformPlugin(platform: PlatformKind): PluginDefinition {
             return await ackDiag.collectAdbServerAckDiagnostics(String((error as Error)?.message ?? error), ackDiag.createAdbServerDiagnosticsDeps(await adb.findAdbBinary(), execute));
           } catch { return null; }
         };
-        ctx.provide(platformDiscovery[platform], {
+        const service: PlatformDiscovery = {
           async inventory(options) {
             const { execute, signal } = operation(options);
             let devices: PlatformDevice[];
@@ -84,7 +84,24 @@ export function platformPlugin(platform: PlatformKind): PluginDefinition {
               return { platform, state: 'unavailable', error: { code: e.code ?? 'E_PLATFORM_UNAVAILABLE', message: e.message ?? String(error) }, ...(evidence ? { evidence: { adbServerAck: evidence } } : {}) };
             }
           },
-        });
+          async readiness(serial, options) {
+            if (typeof serial !== 'string' || !serial || serial.length > 512 || serial.includes('\0')) throw new FacetError('E_PLATFORM_TARGET', 'Invalid platform serial');
+            const { execute, signal } = operation(options); const inventory = await service.inventory({ signal }); const row = inventory.devices.find(device => device.serial === serial);
+            if (!row) return { platform, serial, observedAt: new Date().toISOString(), presence: 'not-ready' as const, channel: 'not-ready' as const, pairing: platform === 'ios-usb' ? 'unknown' as const : 'not-applicable' as const, sdk: 'unknown' as const, details: { reason: 'absent' } };
+            try {
+              let output = '';
+              if (platform === 'android') output = await execute(await adb.findAdbBinary(), ['-s', serial, 'shell', 'echo', 'facet_probe'], 5000);
+              else if (platform === 'harmony') output = await execute(await hdc.findHdcBinary(execute), ['-t', serial, 'shell', 'echo', 'facet_probe'], 5000);
+              else if (platform === 'ios-usb') output = await execute(await goios.findGoIosBinary(), ['info', `--udid=${serial}`], 10000);
+              else output = await execute(await simctl.resolveSimctlExecutable({ execute }), ['getenv', serial, 'HOME'], 5000);
+              signal.throwIfAborted(); const ready = platform === 'android' || platform === 'harmony' ? output.trim() === 'facet_probe' : output.trim().length > 0;
+              return { platform, serial, observedAt: new Date().toISOString(), presence: 'ready' as const, channel: ready ? 'ready' as const : 'not-ready' as const, pairing: platform === 'ios-usb' ? ready ? 'ready' as const : 'not-ready' as const : 'not-applicable' as const, sdk: 'unknown' as const, details: { inventoryState: row.state, probe: output.trim().slice(0, 2048), sdkReason: 'SDK endpoint discovery is a separate plugin' } };
+            } catch (error) {
+              const e = error as { code?: string; message?: string }; return { platform, serial, observedAt: new Date().toISOString(), presence: 'ready' as const, channel: 'not-ready' as const, pairing: platform === 'ios-usb' ? 'not-ready' as const : 'not-applicable' as const, sdk: 'unknown' as const, details: { inventoryState: row.state, error: { code: e.code ?? 'E_PLATFORM_CHANNEL', message: e.message ?? String(error) } } };
+            }
+          },
+        };
+        ctx.provide(platformDiscovery[platform], service);
       } };
     },
   };

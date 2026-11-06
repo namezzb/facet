@@ -16,6 +16,8 @@ export type DeviceOperation =
   | { kind: 'install'; path: string; sha256?: string }
   | { kind: 'wake' | 'sleep' }
   | { kind: 'rotate'; orientation: 'portrait' | 'landscape' }
+  | { kind: 'setLocation'; latitude: number; longitude: number }
+  | { kind: 'resetLocation' }
   | { kind: 'reboot' };
 export interface DeviceOperationRequest { target: DeviceTarget; task: TaskProof; lease: LeaseGrant; operation: DeviceOperation }
 export interface DeviceOperationReceipt {

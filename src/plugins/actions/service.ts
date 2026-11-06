@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { FacetError } from '../../contracts/errors.js';
-import type { Actions, ActionOutcome } from '../../contracts/actions.js';
+import type { Actions, ActionOutcome, ActionabilityEvidence } from '../../contracts/actions.js';
 import type { Authority } from '../../contracts/authority.js';
 import type { InputCommand, SdkInput } from '../../contracts/input.js';
 import type { Observations, Observation, ObservedNode, Rect } from '../../contracts/observation.js';
@@ -74,10 +74,14 @@ export function createActions(deps: { observe: Observations; query: Query; input
       await deps.authority.guard(request.task, request.lease, async () => {});
       const journal = await claimAction(deps.directory, request);
       if (journal.existing) return journal.existing;
-      const result: ActionOutcome = { requestId: request.requestId, state: 'not-dispatched', steps: [] };
+      const result: ActionOutcome = { requestId: request.requestId, state: 'not-dispatched', steps: [], actionability: [] };
+      const evidence = (check: ActionabilityEvidence['check'], status: ActionabilityEvidence['status'], detail?: string, extra: Partial<ActionabilityEvidence> = {}) => {
+        result.actionability.push({ check, status, ...(detail ? { detail } : {}), ...extra });
+      };
       try {
         let snapshot = await capture(clock.remaining()); let node = resolve(snapshot, request.selector);
         result.beforeSnapshotId = snapshot.id;
+        evidence('unique', 'passed', 'strict selector resolved exactly one node', { snapshotId: snapshot.id });
         const targetId = node.runtimeId;
         const check = () => {
           if (snapshot.sessionId !== request.sessionId) throw new FacetError('E_SESSION_CHANGED', 'Action belongs to another SDK session');
@@ -87,23 +91,37 @@ export function createActions(deps: { observe: Observations; query: Query; input
         check();
         const previous = anchor(snapshot, node); await clock.pause(); await refresh();
         const rect = anchor(snapshot, node);
-        if ((['x', 'y', 'width', 'height'] as const).some(k => Math.abs(previous[k] - rect[k]) > 1)) throw new FacetError('E_TARGET_MOVING', 'Target moved between observations');
+        evidence('visible', 'passed', 'positive on-screen area remains after observed ancestor clipping', { snapshotId: snapshot.id });
+        evidence('enabled', node.state.enabled === false ? 'failed' : node.state.enabled === true ? 'passed' : 'skipped', node.state.enabled === null ? 'provider did not report enabled; compatible mode' : undefined, { snapshotId: snapshot.id });
+        if (node.state.enabled === false) throw new FacetError('E_ACTIONABILITY', 'Target is disabled');
+        const occluded = node.attributes.occluded;
+        evidence('receivesEvents', occluded === true ? 'failed' : occluded === false ? 'passed' : 'skipped', occluded === undefined ? 'occlusion/input dispatch fact unavailable; native expectedRuntimeId guard remains active' : occluded ? 'action point is observed occluded' : 'action point is observed unobstructed', { snapshotId: snapshot.id });
+        if (occluded === true) throw new FacetError('E_ACTIONABILITY', 'Target action point is occluded');
+        if ((['x', 'y', 'width', 'height'] as const).some(k => Math.abs(previous[k] - rect[k]) > 1)) {
+          evidence('stable', 'failed', 'target moved by more than one logical unit across two captures', { captures: 2, snapshotId: snapshot.id });
+          throw new FacetError('E_TARGET_MOVING', 'Target moved between observations');
+        }
+        evidence('stable', 'passed', 'same native target and frame across two captures', { captures: 2, snapshotId: snapshot.id });
         const send = async (command: InputCommand) => {
           check();
           const receipt = await deps.input.send({ task: request.task, lease: request.lease, sessionId: request.sessionId, expectedRuntimeId: targetId!, command }, clock.remaining());
           result.steps.push(receipt);
           if (receipt.state !== 'acknowledged') {
+            evidence('dispatch', receipt.state === 'rejected' || receipt.state === 'not-dispatched' ? 'failed' : 'unsupported', receipt.error?.message ?? `input returned ${receipt.state}`);
             if (receipt.state === 'unknown') result.state = 'unknown';
             throw new FacetError(receipt.error?.code ?? 'E_INPUT_REJECTED', receipt.error?.message ?? `Input returned ${receipt.state}`);
           }
           result.state = 'partial';
+          evidence('dispatch', 'passed', `${command.kind} acknowledged by ${receipt.backend ?? 'SDK'}`);
         };
         const action = request.action;
         if (action.kind === 'fill' || action.kind === 'clear') {
+          evidence('editable', node.state.editable === true ? 'passed' : node.state.editable === false ? 'failed' : 'unsupported', node.state.editable === null ? 'provider did not confirm editable' : undefined, { snapshotId: snapshot.id });
           if (node.state.editable !== true) throw new FacetError('E_NOT_EDITABLE', 'Target is not confirmed editable');
           // Migrated text-entry sequence: caret at end -> observed focus -> backspaces -> empty confirmation -> insert.
           await send({ kind: 'tap', x: rect.width > 48 ? rect.x + rect.width - 12 : rect.x + rect.width / 2, y: rect.y + rect.height / 2 });
           do { await clock.pause(); await refresh(); } while (!holdsFocus(snapshot, node));
+          evidence('focused', 'passed', 'fresh capture confirmed focus on target subtree', { snapshotId: snapshot.id });
           const value = fieldValue(node);
           if (value === null) throw new FacetError('E_VALUE_UNKNOWN', 'Cannot safely clear an unobservable value');
           const count = [...value].length;
@@ -111,6 +129,7 @@ export function createActions(deps: { observe: Observations; query: Query; input
           for (let i = 0; i < count; i++) await send({ kind: 'key', key: 'backspace' });
           await clock.pause(); await refresh();
           if (fieldValue(node) !== '') throw new FacetError('E_CLEAR_UNCONFIRMED', 'Field did not confirm empty; no replacement text sent');
+          evidence('cleared', 'passed', 'fresh capture confirmed empty value', { snapshotId: snapshot.id });
           const expected = action.kind === 'fill' ? action.text : '';
           if (expected) await send({ kind: 'text', text: expected });
           do { await clock.pause(); await refresh(); } while (fieldValue(node) !== expected);

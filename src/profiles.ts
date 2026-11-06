@@ -58,12 +58,18 @@ import { pluginHostResourcesPlugin } from './plugins/registry/host-resources.js'
 import { pluginHostToolsPlugin } from './plugins/tools/plugin-host.js';
 import { operationsPlugin } from './plugins/operations/index.js';
 import { operationsToolsPlugin } from './plugins/tools/operations.js';
+import { packageSourcesPlugin } from './plugins/packages/index.js';
+import { packageSourceToolsPlugin } from './plugins/tools/packages.js';
+import { logArchivePlugin } from './plugins/logs/archive.js';
+import { logArchiveToolsPlugin } from './plugins/tools/log-archive.js';
+import { mediaSessionsPlugin } from './plugins/media/sessions.js';
+import { mediaSessionToolsPlugin } from './plugins/tools/media-sessions.js';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
 export function agentProfile(options: { directory: string; sdkUrl?: string; expectedApp?: string; control?: boolean; authorityDirectory?: string; platformTools?: boolean; designCatalog?: string; pluginDirectory?: string; workspaceRoot?: string; agentsConfig?: string }): PluginDefinition[] {
   const pluginDirectory = options.pluginDirectory ?? resolve(homedir(), '.facet/plugins');
-  const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin(), inspectionPlugin(), inspectionToolsPlugin(), designTokensPlugin(), tokenToolsPlugin(), videoPackagePlugin(), recordingAnalysisPlugin(), recordingAnalysisToolsPlugin(), reviewsPlugin(resolve(options.directory, 'reviews')), reviewToolsPlugin(), reviewAnchorToolsPlugin(), canvasPlugin(options.directory), canvasToolsPlugin(), pluginRegistryPlugin(pluginDirectory), pluginRegistryToolsPlugin(), externalPluginsPlugin(), pluginHostResourcesPlugin(pluginDirectory), pluginHostToolsPlugin(), upgradeCheckToolsPlugin(), dependenciesToolsPlugin(), operationsPlugin(options.directory), operationsToolsPlugin()];
+  const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin(), inspectionPlugin(), inspectionToolsPlugin(), designTokensPlugin(), tokenToolsPlugin(), videoPackagePlugin(), recordingAnalysisPlugin(), recordingAnalysisToolsPlugin(), reviewsPlugin(resolve(options.directory, 'reviews')), reviewToolsPlugin(), reviewAnchorToolsPlugin(), canvasPlugin(options.directory), canvasToolsPlugin(), pluginRegistryPlugin(pluginDirectory), pluginRegistryToolsPlugin(), externalPluginsPlugin(), pluginHostResourcesPlugin(pluginDirectory), pluginHostToolsPlugin(), upgradeCheckToolsPlugin(), dependenciesToolsPlugin(), operationsPlugin(options.directory), operationsToolsPlugin(), packageSourcesPlugin(options.directory), packageSourceToolsPlugin()];
   if (options.workspaceRoot) plugins.push(workspacePlugin(options.workspaceRoot), workspaceToolsPlugin(), agentPlugin({ directory: options.directory, configPath: options.agentsConfig ?? resolve(homedir(), '.facet/agents.json') }), agentToolsPlugin());
   if (options.designCatalog) plugins.push(tokenCatalogFilePlugin(options.designCatalog), catalogTokenToolsPlugin());
   if (options.platformTools) for (const platform of ['android', 'harmony', 'ios-simulator'] as const) {
@@ -71,10 +77,10 @@ export function agentProfile(options: { directory: string; sdkUrl?: string; expe
   }
   if (options.platformTools) {
     plugins.push(platformPlugin('ios-usb'), platformToolsPlugin('ios-usb'), iosUsbDeviceManagementPlugin(options.control), deviceManagementToolsPlugin('ios-usb', options.control), iosDiagnosticsPlugin(options.control), iosDiagnosticToolsPlugin(options.control));
-    for (const platform of ['android', 'harmony', 'ios-usb'] as const) plugins.push(logsPlugin(platform), logToolsPlugin(platform), filesPlugin(platform, options.control), fileToolsPlugin(platform, options.control));
+    for (const platform of ['android', 'harmony', 'ios-usb'] as const) plugins.push(logsPlugin(platform), logToolsPlugin(platform), logArchivePlugin(platform, options.directory), logArchiveToolsPlugin(platform), filesPlugin(platform, options.control), fileToolsPlugin(platform, options.control));
   }
   if (options.sdkUrl || options.control) plugins.push(authorityPlugin({ directory: options.authorityDirectory ?? resolve(homedir(), '.facet/control') }), authorityToolsPlugin());
-  if (options.sdkUrl) plugins.push(sdkPlugin({ url: options.sdkUrl, enableInput: true, enableCapabilities: true, enableMedia: true, enableDebug: true, ...(options.expectedApp ? { expectedApp: options.expectedApp } : {}) }), observeSdkPlugin(), liveToolsPlugin(options), inputToolsPlugin(), actionsPlugin(resolve(options.directory, 'actions')), actionToolsPlugin(), sdkToolsPlugin(), debugToolsPlugin(), eventsPlugin(), eventsToolsPlugin(), mediaPlugin(), mediaToolsPlugin(), recordingCapturePlugin(), recordingCaptureToolsPlugin(), replayPlugin(resolve(options.directory, 'replays')), replayToolsPlugin());
+  if (options.sdkUrl) plugins.push(sdkPlugin({ url: options.sdkUrl, enableInput: true, enableCapabilities: true, enableMedia: true, enableDebug: true, ...(options.expectedApp ? { expectedApp: options.expectedApp } : {}) }), observeSdkPlugin(), liveToolsPlugin(options), inputToolsPlugin(), actionsPlugin(resolve(options.directory, 'actions')), actionToolsPlugin(), sdkToolsPlugin(), debugToolsPlugin(), eventsPlugin(), eventsToolsPlugin(), mediaPlugin(), mediaToolsPlugin(), mediaSessionsPlugin(), mediaSessionToolsPlugin(), recordingCapturePlugin(), recordingCaptureToolsPlugin(), replayPlugin(resolve(options.directory, 'replays')), replayToolsPlugin());
   return plugins;
 }
 

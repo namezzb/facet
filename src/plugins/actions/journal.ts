@@ -11,7 +11,7 @@ export async function claimAction(directory: string, request: ActionRequest) {
   const path = join(directory, `${request.requestId}.json`);
   const { task, ...body } = request;
   const fingerprint = createHash('sha256').update(JSON.stringify({ ...body, task: task.id })).digest('hex');
-  const pending: ActionOutcome = { requestId: request.requestId, state: 'unknown', steps: [], error: { code: 'E_ACTION_PENDING', message: 'Already started or interrupted; reconcile observations before a new action' } };
+  const pending: ActionOutcome = { requestId: request.requestId, state: 'unknown', steps: [], actionability: [], error: { code: 'E_ACTION_PENDING', message: 'Already started or interrupted; reconcile observations before a new action' } };
   let file;
   try { file = await open(path, 'wx', 0o600); }
   catch (error) {

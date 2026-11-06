@@ -26,9 +26,18 @@ export interface PlatformDoctor {
   /** Failure-scene evidence captured at the moment of failure (e.g. adb server ACK diagnostics); bounded, read-only. */
   evidence?: Record<string, unknown>;
 }
+export interface PlatformReadiness {
+  platform: PlatformKind; serial: string; observedAt: string;
+  presence: 'ready' | 'not-ready' | 'unknown';
+  channel: 'ready' | 'not-ready' | 'unknown';
+  pairing: 'ready' | 'not-ready' | 'not-applicable' | 'unknown';
+  sdk: 'unknown';
+  details: Record<string, unknown>;
+}
 export interface PlatformDiscovery {
   inventory(options?: ReadOptions): Promise<PlatformInventory>;
   doctor(options?: ReadOptions): Promise<PlatformDoctor>;
+  readiness(serial: string, options?: ReadOptions): Promise<PlatformReadiness>;
 }
 export const platformDiscovery: Record<PlatformKind, ServiceRef<PlatformDiscovery>> = {
   android: { name: 'facet.platform.android' },

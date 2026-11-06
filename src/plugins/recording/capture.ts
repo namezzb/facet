@@ -20,13 +20,14 @@ export function recordingCapturePlugin(): PluginDefinition {
         const limit = request.limit ?? 1000;
         const timeoutMs = options.timeoutMs ?? request.durationMs + 15000;
         if (!Number.isInteger(request.durationMs) || request.durationMs < 100 || request.durationMs > 60000 || !Number.isInteger(limit) || limit < 1 || limit > 2000
-          || !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000 || (request.title !== undefined && (typeof request.title !== 'string' || request.title.length > 256))) throw new FacetError('E_RECORD_ARGS', 'duration 100..60000 ms, limit 1..2000, timeout 1..120000 ms, title <=256');
+          || !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000 || (request.title !== undefined && (typeof request.title !== 'string' || request.title.length > 256))
+          || (request.captureSnapshots !== undefined && typeof request.captureSnapshots !== 'boolean') || (request.maxSnapshots !== undefined && (!Number.isInteger(request.maxSnapshots) || request.maxSnapshots < 1 || request.maxSnapshots > 20))) throw new FacetError('E_RECORD_ARGS', 'duration 100..60000 ms, limit 1..2000, timeout 1..120000 ms, title <=256, maxSnapshots 1..20');
         const work = (async () => {
           const connection = new AbortController(); const subscription = new AbortController();
           const signal = AbortSignal.any([ctx.signal, connection.signal, AbortSignal.timeout(timeoutMs), ...(options.signal ? [options.signal] : [])]);
           const snapshot = await observe.capture({ mode: 'minimal', signal });
           const document: RecordingDocument = { schema: 'facet.recording.v1', sessionId: snapshot.sessionId, startedAtMs: Date.now(), completedAtMs: 0, clock: 'host-receive', state: 'completed', steps: [], dropped: 0, invalid: 0, snapshotId: snapshot.id, snapshotCompletedAt: snapshot.completedAt, coverage: 'received-sdk-events-only' };
-          let bytes = 0;
+          let bytes = 0; let snapshotQueue = Promise.resolve(); let snapshots = 0; let snapshotFailures = 0;
           try {
             events.listen(message => {
               if (message.kind === 'closed') { connection.abort(new FacetError('E_SDK_CLOSED', message.reason)); return; }
@@ -46,11 +47,21 @@ export function recordingCapturePlugin(): PluginDefinition {
               const storedBytes = Buffer.byteLength(JSON.stringify(step));
               if (bytes + storedBytes > 2 * 1024 * 1024) { document.dropped++; return; }
               document.steps.push(step); bytes += storedBytes;
+              if (request.captureSnapshots && snapshots < (request.maxSnapshots ?? 20)) {
+                snapshots++;
+                snapshotQueue = snapshotQueue.then(async () => {
+                  try {
+                    const after = await observe.capture({ mode: 'minimal', signal });
+                    if (after.sessionId !== document.sessionId) throw new FacetError('E_SESSION_CHANGED', 'Step snapshot belongs to another SDK session');
+                    const saved = await store.save(after, [], { title: `${request.title ?? '录制'} · step ${document.steps.indexOf(step) + 1}` }); step.afterEvidenceId = saved.id;
+                  } catch { snapshotFailures++; }
+                });
+              }
             }, subscription.signal, { names: ['userInteraction'] });
             await delay(request.durationMs, undefined, { signal });
           } catch (error) { document.state = 'interrupted'; document.error = error instanceof Error ? error.message : String(error); }
-          finally { subscription.abort(); document.completedAtMs = Date.now(); }
-          const summary = { sessionId: document.sessionId, state: document.state, steps: document.steps.length, dropped: document.dropped, invalid: document.invalid, ...(document.error ? { error: document.error } : {}) };
+          finally { subscription.abort(); await snapshotQueue; document.completedAtMs = Date.now(); }
+          const summary = { sessionId: document.sessionId, state: document.state, steps: document.steps.length, dropped: document.dropped, invalid: document.invalid, snapshots, snapshotFailures, ...(document.error ? { error: document.error } : {}) };
           try {
             const saved = await store.save(snapshot, [{ name: 'recording.json', mimeType: 'application/json', bytes: Buffer.from(JSON.stringify(document)), capturedAt: new Date(document.completedAtMs).toISOString() }], { ...(request.title !== undefined ? { title: request.title } : {}) });
             return { ...summary, evidence: saved };

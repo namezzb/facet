@@ -5,7 +5,7 @@ import { Runtime } from '../runtime/host.js';
 import { agentProfile } from '../profiles.js';
 import { authority, authorityTarget, type LeaseGrant, type TaskProof } from '../contracts/authority.js';
 import { evidence } from '../contracts/evidence.js';
-import { observations } from '../contracts/observation.js';
+import { observations, type Observations } from '../contracts/observation.js';
 import { query } from '../contracts/query.js';
 import { actions } from '../contracts/actions.js';
 import { Screen, type ScreenContext } from '../adapters/automation/locator.js';
@@ -39,7 +39,9 @@ export interface FacetHarness {
   step<T>(meta: StepMeta, body: () => Promise<T>): Promise<T>;
   /** 当前 trace manifest（按发出顺序）。 */
   trace(): { events: ReturnType<MemoryTraceSink['manifest']>['events'] };
-  stop(): Promise<void>;
+  /** 失败现场：新采一帧层级并导出自包含证据 ZIP。离线 harness 返回 undefined。 */
+  failureArtifact(outputDirectory: string, title: string): Promise<string | undefined>;
+  stop(): Promise<{ tracePath?: string }>;
 }
 
 /** Vitest / 任意 runner 通用的 Facet 测试 harness：启动同一套插件装配，测试作者只面对 Screen/expect。 */
@@ -59,11 +61,13 @@ export async function createFacetHarness(options: FacetHarnessOptions): Promise<
 
   const offlineContext = (id: string): ScreenContext => ({
     ...defaults,
+    step: stepRunner,
     snapshot: async () => (await store.load(id)).snapshot,
     find: (snapshot, selector, opts) => queries.find(snapshot, selector, opts),
   });
 
   let liveContext: ScreenContext | undefined;
+  let liveObserve: Observations | undefined;
   let task: TaskProof | undefined;
   let lease: LeaseGrant | undefined;
   let sessionId: string | undefined;
@@ -73,8 +77,10 @@ export async function createFacetHarness(options: FacetHarnessOptions): Promise<
     const acts = runtime.service(actions);
     const auth = runtime.service(authority);
     if (!observe || !acts || !auth) throw new Error('live harness requires observations/actions/authority services');
+    liveObserve = observe;
     const context: ScreenContext = {
       ...defaults,
+      step: stepRunner,
       snapshot: async () => {
         const snapshot = await observe.capture({});
         sessionId = snapshot.sessionId;
@@ -119,6 +125,14 @@ export async function createFacetHarness(options: FacetHarnessOptions): Promise<
     evidenceScreen: (id: string) => new Screen(offlineContext(id)),
     step: (meta, body) => stepRunner.run(meta, body),
     trace: () => sink.manifest(),
+    failureArtifact: async (outputDirectory, title) => {
+      if (!liveObserve) return undefined;
+      const snapshot = await liveObserve.capture({ mode: 'full' });
+      const saved = await store.save(snapshot, [], { title: `失败现场 · ${title}`, pinned: true });
+      const safe = title.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'failure';
+      await mkdir(outputDirectory, { recursive: true }); const path = join(outputDirectory, `${safe}-${saved.id.slice(0, 8)}.zip`);
+      await writeFile(path, await store.export(saved.id)); return path;
+    },
     stop: async () => {
       const report = await writeTraceReport().catch(() => undefined);
       try {
@@ -128,6 +142,7 @@ export async function createFacetHarness(options: FacetHarnessOptions): Promise<
         await runtime.stop();
       }
       if (report) process.stdout.write(`facet automation trace: ${report}\n`);
+      return report ? { tracePath: report } : {};
     },
   };
 }

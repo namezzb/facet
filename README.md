@@ -130,13 +130,17 @@ pnpm facet --control tools
 - 离线分析：`facet_spacing`、`facet_associated`、`facet_visual`、`facet_diff`、`facet_design_tokens`。
 - SDK 扩展：`facet_sdk_read`、`facet_capabilities`、`facet_capability_invoke`。
 - 媒体与事件：`facet_media_capture` 保存短时 JPEG/H.264 原始帧证据；`facet_events` 查询当前连接的有界事件缓冲。
+- 轮询媒体：`facet_media_session_start/poll/stop` 有界保留 JPEG/H.264/Opus 与触点事件，供轻量页面或 Agent 连续读取。
 - 录制与回放：`facet_record_events`、`facet_record_timeline`、`facet_replay_export`、`facet_replay`。
+- 自动化交付：录制可选逐步快照，`facet_record_codegen` 生成 Vitest/Playwright/standalone 候选；`src/testing/playwright.ts` 提供 runner 无关 fixture。
 - 四端原生源码与业务扩展边界：[sdk/README.md](sdk/README.md)。
 - 按需设备发现：`--platform-tools` 加载 Android / Harmony / iOS Simulator / iOS 真机的清单与 doctor 插件；默认无轮询。
 - 系统日志与诊断：三端按 App 采集日志；iOS 真机进程/崩溃报告通过独立插件提供。
+- 持久日志：`facet_<平台>_logs_start/mark/read/stop/export` 提供轮转、marker、游标回读与 ZIP。
 - 离线走查：`facet_review_*` 提供标注、评论、状态/复验关联与完整证据包。
 - 临时调试：`facet_debug_status` / `facet_debug_control`，双端 App watcher/设计模式与 iOS popup shield。
 - 文件：按平台提供 `files_scopes` / `files_list`，加 `--control` 后提供 `files_transfer`。
+- 安装包源：`facet_package_fetch` 按必填 SHA-256 缓存公开 HTTPS APK/HAP/IPA；私有源保持业务插件化。
 
 `facet_action` 的 sessionId 可省略，绑定本次 CLI/MCP 连接；requestId 必填，重复请求不重新执行。动作需先创建 task，并对 `facet_target` 返回的 authorityTarget 取得 lease。`acknowledged` 是 SDK 回执；只有 fill/clear 读回一致才返回 `verified`。
 
@@ -159,9 +163,9 @@ pnpm facet --platform-tools --control tools
 
 当前租约按明确的平台 serial 仲裁，尚未与 SDK 自报 ID、USB/网络别名归并；不能宣称所有连接共享同一物理设备租约。新命令待设备验证，acknowledged 仅表示命令返回；发送后失败保留 unknown，无自动重试或请求去重。
 
-媒体采集需 SDK 的 task/lease，默认 2 秒、最多 30 帧/8 MiB。可调整 durationMs/configuration/maxFrames/maxBytes；结束后尝试 stopLiveView，返回 stopAcknowledged、实际 codec/backend 和缺帧计数。证据附件包含原始帧及 media.json，可通过已有证据工具读取/导出。树与媒体分别采集；目前未封装播放文件或提供持续预览。事件缓冲适合常驻 MCP，会话重建后游标重置，不主动开启原生日志。
+媒体采集需 SDK 的 task/lease，默认 2 秒、最多 30 帧/8 MiB。可调整 durationMs/configuration/maxFrames/maxBytes；结束后尝试 stopLiveView，返回 stopAcknowledged、实际 codec/backend 和缺帧计数。证据附件包含原始帧及 media.json。需要连续消费时使用轮询媒体会话，单会话最长 60 秒、保留最多 240 帧/64 MiB，调用方用游标增量读取并显式停止；这仍是有界会话，不是无限流服务。
 
-交互录制被动接收 SDK 的 userInteraction，保存起始树和 recording.json，最多 60 秒/2000 步/2 MiB。只覆盖 SDK 实际上报的事件；零事件不证明没有交互。时间线/候选脚本可离线读取，并随证据 ZIP 导入导出；视频与逐步快照尚未合并。
+交互录制被动接收 SDK 的 userInteraction，保存起始树和 recording.json，最多 60 秒/2000 步/2 MiB。只覆盖 SDK 实际上报的事件；零事件不证明没有交互。`captureSnapshots` 可选串行保存最多 20 个交互后证据；`facet_record_codegen` 只把稳定 selector 生成代码，坐标步骤留作 TODO。
 
 `facet_replay` 需要 task/lease/requestId，接收明确的 `facet.replay.v1` 脚本，例如：
 
@@ -176,7 +180,7 @@ pnpm facet --platform-tools --control tools
 
 执行顺序固定，首个失败/unknown 后跳过剩余步骤；requestId 在数据目录持久去重，进程中断不自动重放。assert 使用查询契约判定数量，未知状态不补默认值。`facet_replay_export` 返回待审阅候选，坐标单位、文本插入/替换和推断等待/断言需明确后再编写上述执行格式。
 
-系统日志按次采集，无常驻 daemon：
+系统日志既可按次采集，也可启用当前进程拥有的持久轮转会话：
 
 ```bash
 pnpm facet --platform-tools call facet_android_logs --input '{"target":{"platform":"android","serial":"DEVICE_SERIAL"},"bundleId":"your.app","durationMs":3000,"filter":{"minLevel":"warn"}}'
@@ -185,7 +189,9 @@ pnpm facet --platform-tools call facet_ios_usb_devices
 
 `facet_harmony_logs` / `facet_ios_usb_logs` 使用同一契约，最多 60 秒/2000 条/4 MiB，返回原生级别、时间来源、实际过滤方式、退出与截断信息。当前按一次连接采集，没有跨进程重启监督；HiLog 年份/时区由主机推断。iOS 真机使用 PATH 中的 go-ios 或 `FACET_GO_IOS_BIN`，可传现有 tunnelInfoPort，不自动配对/建隧道/重启 App。
 
-iOS 真机还提供 `facet_ios_usb_processes` / `crashes`；原生格式未识别时返回原始输出。`--control` 另提供 `facet_ios_usb_crash_read`，先用 `facet_ios_usb_target` 的 authorityTarget 取得 lease。报告暂存后返回 base64 与 SHA-256（响应最多 8 MiB），调用结束清理；iOS 真机 App 管理和 Simulator 系统日志仍待接入。
+持久会话默认按 4 MiB 分段、总量最多 64 MiB，支持主机时间 marker、游标回读和 ZIP 导出。进程重启不会自动续采；远程上传由外部插件消费导出包。
+
+iOS 真机还提供 `facet_ios_usb_processes` / `crashes`；原生格式未识别时返回原始输出。`--control` 另提供 `facet_ios_usb_crash_read`，先用 `facet_ios_usb_target` 的 authorityTarget 取得 lease。报告暂存后返回 base64 与 SHA-256（响应最多 8 MiB），调用结束清理。go-ios App 管理已覆盖 install/launch/stop/uninstall，App 列表明确返回 unsupported；Simulator 系统日志由后续平台插件提供。
 
 文件能力同样通过 `--platform-tools` 加载，例如：
 
@@ -212,8 +218,11 @@ pnpm facet --sdk-url ws://127.0.0.1:47300 call facet_debug_status
 - `{"kind":"release","feature":"watcher"}`：释放本 task/fence 的临时覆盖；popupShield 同理。
 - `{"kind":"handleWatcher"}`：持有 watcher 租约时主动处理一次 App 内弹窗。
 - `{"kind":"designMode","enabled":true,"ttlMs":30000}`：复用端侧设计模式租约；保持 MCP/检查器连接才能持续生效。
+- `{"kind":"windowSecureBypass","enabled":true,"ttlMs":30000}`：临时切换 SDK 明确声明支持的安全窗口绕过。
+- `{"kind":"touchVisualizer","config":{"enabled":true},"ttlMs":30000}`：临时开启 SDK 触点可视化。
+- `{"kind":"consoleCapture","enabled":true,"ttlMs":30000}`：临时开启 SDK console 采集，日志仍通过只读 SDK 工具获取。
 
-临时配置只在 App 内存中存在，TTL 最多 60 秒并按剩余主机租约收紧；到期恢复当前基线配置。CLI 退出不会立即撤销 watcher/popup 覆盖，task close 也不是远程立即撤销；提前结束请在租约仍有效时 release。watcher 会点击 App 元素，并可在后续查询前自动处理弹窗，已执行的点击不可撤销。当前没有原生跨主机 fence；系统弹窗 watcher、安全窗口和 console 控制仍待接入，平台能力由 status 实际目录决定。
+临时配置只在 App 内存中存在，TTL 最多 60 秒并按剩余主机租约收紧。watcher/popup/designMode 使用端侧租约；安全窗口、触点和 console 由宿主定时尽力复位，宿主或 SDK 提前断开时复位不保证成功。CLI 退出不会立即撤销覆盖，task close 也不是远程立即撤销；提前结束请在租约仍有效时 release。watcher 会点击 App 元素，已执行的点击不可撤销。当前没有原生跨主机 fence；系统进程弹窗 watcher 属设备插件，实际范围以 `facet_debug_status` 返回的方法为准。
 
 
 离线走查可直接使用已保存证据：

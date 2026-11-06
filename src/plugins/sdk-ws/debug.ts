@@ -7,20 +7,21 @@ import { decodeSdkIdentity, type ReadOptions } from '../../contracts/sdk.js';
 import type { SdkSocket } from './client.js';
 
 const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
-const allowed = ['getDebugLeases', 'setDebugLease', 'releaseDebugLease', 'handleDebugWatcher', 'setDesignMode'];
+const allowed = ['getDebugLeases', 'setDebugLease', 'releaseDebugLease', 'handleDebugWatcher', 'setDesignMode', 'getWindowSecureBypass', 'setWindowSecureBypass', 'setTouchVisualizer', 'setConsoleCapture', 'readConsoleLogs'];
 function methods(value: unknown): string[] {
   if (!record(value) || !Array.isArray(value.plugins)) throw new FacetError('E_DEBUG_PROTOCOL', 'SDK plugin catalog is malformed');
-  const plugin = value.plugins.find(row => record(row) && row.id === 'debug' && row.enabled === true);
-  const declared = record(plugin) && Array.isArray(plugin.methods) ? plugin.methods : [];
+  const declared = value.plugins.flatMap(row => record(row) && row.enabled === true && Array.isArray(row.methods) ? row.methods : []);
   return allowed.filter(method => declared.includes(method));
 }
 function validate(op: DebugOperation): void {
-  if (!record(op) || !['configure', 'release', 'handleWatcher', 'designMode'].includes(op.kind)) throw new FacetError('E_DEBUG_INPUT', 'Unknown debug operation');
+  if (!record(op) || !['configure', 'release', 'handleWatcher', 'designMode', 'windowSecureBypass', 'touchVisualizer', 'consoleCapture'].includes(op.kind)) throw new FacetError('E_DEBUG_INPUT', 'Unknown debug operation');
   if ((op.kind === 'configure' || op.kind === 'release') && !['watcher', 'popupShield'].includes(op.feature)) throw new FacetError('E_DEBUG_INPUT', 'Unknown debug feature');
-  if (op.kind === 'configure' || op.kind === 'designMode') {
+  if (op.kind === 'configure' || op.kind === 'designMode' || op.kind === 'windowSecureBypass' || op.kind === 'touchVisualizer' || op.kind === 'consoleCapture') {
     if (!Number.isInteger(op.ttlMs) || op.ttlMs < 1 || op.ttlMs > 60000) throw new FacetError('E_DEBUG_INPUT', 'ttlMs must be 1..60000');
   }
   if (op.kind === 'designMode' && typeof op.enabled !== 'boolean') throw new FacetError('E_DEBUG_INPUT', 'enabled must be boolean');
+  if ((op.kind === 'windowSecureBypass' || op.kind === 'consoleCapture') && typeof op.enabled !== 'boolean') throw new FacetError('E_DEBUG_INPUT', 'enabled must be boolean');
+  if (op.kind === 'touchVisualizer' && (!record(op.config) || typeof op.config.enabled !== 'boolean' || Buffer.byteLength(JSON.stringify(op.config)) > 65536)) throw new FacetError('E_DEBUG_INPUT', 'touchVisualizer requires config <=64 KiB with enabled boolean');
   if (op.kind === 'configure') {
     if (!record(op.config) || Buffer.byteLength(JSON.stringify(op.config)) > 65536 || typeof op.config.enabled !== 'boolean') throw new FacetError('E_DEBUG_INPUT', 'Expected config <= 64 KiB with enabled boolean');
     if (op.feature === 'popupShield' && Object.keys(op.config).length !== 1) throw new FacetError('E_DEBUG_INPUT', 'popupShield accepts only enabled');
@@ -29,6 +30,8 @@ function validate(op: DebugOperation): void {
 }
 
 export function createDebug(socket: SdkSocket, authority: Authority, lifetime: AbortSignal): DebugControl {
+  const expiry = new Map<string, ReturnType<typeof setTimeout>>();
+  lifetime.addEventListener('abort', () => { for (const timer of expiry.values()) clearTimeout(timer); expiry.clear(); }, { once: true });
   const readOptions = (options: ReadOptions = {}) => ({ ...options, signal: AbortSignal.any([lifetime, ...(options.signal ? [options.signal] : [])]) });
   return {
     async status(options = {}) {
@@ -55,7 +58,7 @@ export function createDebug(socket: SdkSocket, authority: Authority, lifetime: A
           if (authorityTarget(identity) !== current.deviceId || identity.appBundleId !== state.identity.appBundleId) throw new FacetError('E_TARGET_MISMATCH', 'Debug lease does not match SDK identity');
           const supported = methods(await socket.read('getBuiltinPlugins', {}, remaining()));
           const op = request.operation;
-          const method = op.kind === 'configure' ? 'setDebugLease' : op.kind === 'release' ? 'releaseDebugLease' : op.kind === 'handleWatcher' ? 'handleDebugWatcher' : 'setDesignMode';
+          const method = op.kind === 'configure' ? 'setDebugLease' : op.kind === 'release' ? 'releaseDebugLease' : op.kind === 'handleWatcher' ? 'handleDebugWatcher' : op.kind === 'designMode' ? 'setDesignMode' : op.kind === 'windowSecureBypass' ? 'setWindowSecureBypass' : op.kind === 'touchVisualizer' ? 'setTouchVisualizer' : 'setConsoleCapture';
           if (!supported.includes(method)) throw new FacetError('E_DEBUG_UNAVAILABLE', `SDK does not advertise ${method}`);
           if (op.kind === 'configure' || op.kind === 'release') {
             const status = await socket.read('getDebugLeases', {}, remaining());
@@ -71,9 +74,16 @@ export function createDebug(socket: SdkSocket, authority: Authority, lifetime: A
             if (ttlMs < 1) throw new FacetError('E_FENCE_STALE', 'Renew authority lease to leave time for RPC and native expiry');
             params = op.kind === 'configure' ? { holder, feature: op.feature, config: op.config, ttlMs } : { holder, on: op.enabled, ttlMs };
           } else if (op.kind === 'release') params.feature = op.feature;
+          else if (op.kind === 'windowSecureBypass' || op.kind === 'consoleCapture') params = { enabled: op.enabled };
+          else if (op.kind === 'touchVisualizer') params = structuredClone(op.config);
           const response = await socket.debug(method, params, dispatch);
           if (!record(response)) throw new FacetError('E_SDK_DELIVERY_UNKNOWN', 'Malformed debug receipt');
-          receipt = finish('acknowledged', { response, warnings: ['Native acknowledgement is not device validation. Existing baseline settings resume after expiry; past watcher taps cannot be undone.', 'Temporary state survives CLI disconnect until native TTL; task close is not an immediate remote revocation. No automatic renew or retry.'] });
+          if (op.kind === 'windowSecureBypass' || op.kind === 'touchVisualizer' || op.kind === 'consoleCapture') {
+            const previous = expiry.get(op.kind); if (previous) clearTimeout(previous);
+            const revertMethod = method; const revertParams = op.kind === 'touchVisualizer' ? { enabled: false, mode: 'off' } : { enabled: false };
+            const timer = setTimeout(() => { expiry.delete(op.kind); void socket.debug(revertMethod, revertParams, { timeoutMs: 3000 }).catch(() => {}); }, op.ttlMs); timer.unref(); expiry.set(op.kind, timer);
+          }
+          receipt = finish('acknowledged', { response, warnings: ['Native acknowledgement is not device validation; past watcher taps cannot be undone.', 'Temporary controls use native leases or a best-effort host reset at TTL. A host/SDK disconnect can prevent reset; task close is not immediate remote revocation. No automatic renew or retry.'] });
         });
         return receipt!;
       } catch (error) {
