@@ -6,7 +6,7 @@ import { Runtime } from './runtime/host.js';
 import { agentProfile } from './profiles.js';
 import { commandLine } from './plugins/cli/index.js';
 import { remoteClientPlugin } from './plugins/remote-client/index.js';
-import { mcpPlugin } from './plugins/mcp/index.js';
+import { mcpPlugin, remoteMcpPlugin } from './plugins/mcp/index.js';
 
 const abort = new AbortController();
 let runtime: Runtime | undefined;
@@ -22,7 +22,7 @@ try {
     control: { type: 'boolean', default: false }, 'authority-dir': { type: 'string' },
     'platform-tools': { type: 'boolean', default: false }, 'design-catalog': { type: 'string' }, 'plugin-dir': { type: 'string' },
     workspace: { type: 'string' }, 'agents-config': { type: 'string' },
-    'remote-url': { type: 'string' },
+    'remote-url': { type: 'string' }, 'remote-token': { type: 'string' },
   } });
   const command = positionals[0] ?? 'help';
   const output = (data: unknown) => process.stdout.write(`${JSON.stringify(data, null, values.pretty ? 2 : undefined)}\n`);
@@ -40,7 +40,7 @@ Options: --data-dir DIR  --app EXPECTED_APP  --timeout MS  --pretty
          --plugin-dir DIR (external plugin registry; default ~/.facet/plugins)
          --workspace DIR (workspace files/diff and ACP Agent sessions)
          --agents-config FILE (default ~/.facet/agents.json)
-         --remote-url URL (use a remote device-host's tools; no local plugins, no mcp)
+         --remote-url URL --remote-token TOKEN (remote device-host tools; MCP supported)
 Without opt-in flags, only offline evidence/query/runtime plugins load.
 Evidence defaults to ~/.facet/evidence. Tools report platform limits explicitly.`);
   } else {
@@ -49,7 +49,7 @@ Evidence defaults to ~/.facet/evidence. Tools report platform limits explicitly.
     const timeoutMs = Number(values.timeout);
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) throw new Error('--timeout must be 1..120000');
     const definitions = values['remote-url']
-      ? [remoteClientPlugin(values['remote-url'])]
+      ? [remoteClientPlugin(values['remote-url'], values['remote-token'])]
       : agentProfile({
         directory: resolve(values['data-dir'] ?? resolve(homedir(), '.facet/evidence')),
         ...(values['sdk-url'] ? { sdkUrl: values['sdk-url'] } : {}), ...(values.app ? { expectedApp: values.app } : {}),
@@ -60,8 +60,7 @@ Evidence defaults to ~/.facet/evidence. Tools report platform limits explicitly.
         ...(values.workspace ? { workspaceRoot: resolve(values.workspace) } : {}),
         ...(values['agents-config'] ? { agentsConfig: resolve(values['agents-config']) } : {}),
       });
-    if (command === 'mcp' && values['remote-url']) throw new Error('mcp is not available over --remote-url yet');
-    if (command === 'mcp') definitions.push(mcpPlugin({ onClose: () => { void stop().catch(error => console.error(String(error))); } }));
+    if (command === 'mcp') definitions.push((values['remote-url'] ? remoteMcpPlugin : mcpPlugin)({ onClose: () => { void stop().catch(error => console.error(String(error))); } }));
     runtime = new Runtime(values['remote-url'] ? 'remote-client' : values['sdk-url'] ? 'local-agent' : 'offline-agent', definitions);
     await runtime.start();
     abort.signal.throwIfAborted();

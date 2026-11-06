@@ -11,6 +11,8 @@ const { values } = parseArgs({ options: {
   'sdk-url': { type: 'string' }, 'data-dir': { type: 'string' }, app: { type: 'string' },
   'authority-dir': { type: 'string' }, 'design-catalog': { type: 'string' },
   workspace: { type: 'string' }, 'agents-config': { type: 'string' },
+  bind: { type: 'string' }, 'auth-token': { type: 'string' }, control: { type: 'boolean', default: false },
+  'platform-tools': { type: 'boolean', default: false }, 'plugin-dir': { type: 'string' },
 } });
 const port = Number(values.port);
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port');
@@ -35,6 +37,8 @@ const runtime: Runtime = new Runtime(values.profile, profile(values.profile, {
   ...(values['design-catalog'] ? { designCatalog: resolve(values['design-catalog']) } : {}),
   ...(values.workspace ? { workspaceRoot: resolve(values.workspace) } : {}),
   ...(values['agents-config'] ? { agentsConfig: resolve(values['agents-config']) } : {}),
+  ...(values.bind ? { bind: values.bind } : {}), ...(values['auth-token'] ? { authToken: values['auth-token'] } : {}),
+  control: values.control, platformTools: values['platform-tools'], ...(values['plugin-dir'] ? { pluginDirectory: resolve(values['plugin-dir']) } : {}),
 }));
 process.once('SIGINT', () => { void stop(); });
 process.once('SIGTERM', () => { void stop(); });

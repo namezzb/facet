@@ -8,8 +8,8 @@
 
 - 骨架、iOS 只读链路、证据、CLI/MCP/Web、本机使用权已有实例证据。新批次已迁动作/分析、四端 SDK、平台工具、媒体/录制回放、日志/诊断、文件、调试与走查；这些新能力待统一验证。
 - 原始参考：coowise2 `cf21b70aca77c2fc8b5d1a461fbe3c9cce4e26e4` 上的新运行骨架；不链接旧 Server/Gateway。
-- 2026-11-05 新会话按交接继续批量迁移：P19 外部 catalog 插件装配已接入（契约、文件 provider、CLI/MCP 工具与 `--design-catalog` 装配）；P20 起步的走查 Web 界面（`offline-review` 装配）已实例通过；P22 locator/断言/vitest harness 已迁（离线实例通过）。完整目标尚未完成，下表所有未完成项继续保留。
-- 后续仍按功能域迁入代码、最小检查后提交推送，设备与完整回归统一后置。P20 剩余界面、K1、P21/P23–P25、原生拆分和业务适配按账本继续推进。
+- 2026-11-06 按交接继续批量迁移：P20 世界画布与响应式工作台、P21 工作区/ACP Agent、P23 插件宿主资源、P24 带认证 device-host/远程 MCP、P25 指南与维护恢复暂存已接入。当前批次只做编译检查，产品、设备与完整回归统一后置。
+- 后续仍按功能域迁入代码、最小检查后提交推送。原生拆分和 B01 业务适配不进入通用仓；它们只通过现有插件协议接入，并须在对应业务仓与真实环境验收。
 
 ## 完整功能范围
 
@@ -38,12 +38,12 @@
 | P17 | 调试控制：watcher、系统弹窗、popup shield、设计模式与保护状态租约 | 双端 App watcher/设计模式、iOS popup shield 临时租约已接线；系统弹窗/安全窗口/console 控制待迁，统一验证后置 |
 | P18 | 走查：标注/评论/状态、证据导出、复验关联 | 离线服务/CLI/MCP、形状绑定/测距、评论/状态/复验证据、SVG/完整包导入导出、走查 Web 界面（offline-review）、录制时间锚、截图烧录/裁剪（sharp，像素级实例通过）已接线 |
 | P19 | 设计 Token：catalog、匹配/归属、写死值证据、多模式版本、覆盖率 | 算法/工具/文件 catalog provider 与 CLI/MCP `--design-catalog` 装配已接线；消费界面待接（P20） |
-| P20 | 组织界面：多标签/快照、世界画布/泳道、设备墙、移动端布局 | 持久世界画布/泳道/设备槽/证据编排契约与 CLI/MCP 已接；走查界面含录制时间锚与抽帧；多标签、设备墙与完整响应式界面待统一产品验收 |
-| P21 | Agent：AgentChat、ACP/多 Agent、文件与 diff、会话和选择上下文 | 工作区文件/Git diff、外部 agents.json、ACP 多会话/转录/权限档位与 CLI/MCP 已接线；交互界面、提问/审批 UI 与真实 Agent 统一验收待完成 |
+| P20 | 组织界面：多标签/快照、世界画布/泳道、设备墙、移动端布局 | 持久世界画布/泳道/设备槽/证据编排契约与 CLI/MCP 已接；工作台提供 Canvas/Workspace/Agents/Devices/Plugins 多标签、设备墙聚合与移动端布局；复杂画布编辑待产品验收 |
+| P21 | Agent：AgentChat、ACP/多 Agent、文件与 diff、会话和选择上下文 | 工作区文件/Git diff、外部 agents.json、ACP 多会话/转录/权限档位与 CLI/MCP 已接；工作台提供会话启动、对话、转录、取消与关闭；提问/逐项审批 UI、会话恢复与真实 Agent 验收后置 |
 | P22 | 自动化：locator/断言、Vitest/Playwright fixtures、租约、trace 与报告 | Locator/轮询断言/trace/vitest harness 已迁（离线实例通过）；live 动作租约桥接待设备验证；Playwright adapter、录制转测试代码待迁 |
-| P23 | 插件分发：安装/更新/审批/回滚、懒激活、Panel/overlay、secret/fetch/存储 | 登记目录与审批状态机、受信装载（register→approve→enable→load 真实模块实例通过）已接入；懒激活/Panel/overlay/secret/fetch/存储待实现 |
-| P24 | 远程：device-host/client、Hub/relay、共享、认证与所有权 | remote-client 已接入（commandLine 转发远端 Inspector /api/tools，双进程 CLI 与双运行时 loopback 实例通过）；device-host 导出面、Hub/relay、认证与所有权待实现 |
-| P25 | 运维：依赖准备、版本目录、升级预检/维护/恢复、主机升级、guides | 版本目录与升级预检、依赖就绪聚合检查（facet_dependencies 本机实例）已接入；维护/恢复/主机升级/guides 待迁 |
+| P23 | 插件分发：安装/更新/审批/回滚、懒激活、Panel/overlay、secret/fetch/存储 | 登记/审批/回滚/受信装载已接；manifest 权限驱动的私有 KV、Keychain/挂载 secret、HTTPS fetch、Panel/overlay 声明与工具目录已接线；按需 load 仍由显式工具触发，低信任进程隔离不在当前同进程宿主范围 |
+| P24 | 远程：device-host/client、Hub/relay、共享、认证与所有权 | `device-host` profile、非 loopback API token、remote CLI/MCP 已接线；写操作仍复用任务/lease 工具。Hub/relay 不作为 Core，团队共享与反向连接由外部插件实现 |
+| P25 | 运维：依赖准备、版本目录、升级预检/维护/恢复、主机升级、guides | 版本目录/升级预检、依赖就绪、内置 guides、64 MiB 有界备份与隔离恢复暂存已接；运行中不覆盖数据，主机二进制升级由外部分发器消费预检结果 |
 | N01 | Android SDK：原生采集/输入/截图/生命周期、业务中立扩展点 | 请求插件已接线、AAR 编译通过；后端抽离/设备验收待完成 |
 | N02 | iOS SDK：原生采集/输入/截图/生命周期、业务中立扩展点 | 领域请求插件已接线、Simulator 编译通过；资源抽离/设备验收待完成 |
 | N03 | Harmony SDK：ArkUI/窗口/输入/截图、业务中立扩展点 | 领域请求插件已接线、HAR 编译通过；异步后端抽离/设备验收待完成 |
@@ -364,3 +364,11 @@
 - 新增工作区插件：realpath/symlink 根边界、1 MiB 文本读写、SHA-256 并发保护、有界目录清单、Git status/diff。写入采用同目录临时文件原子替换，不允许越过显式 `--workspace`。
 - 新增外部 ACP Agent 插件：从 `agents.json` 读取命令描述，支持最多四个并行会话、NDJSON 转录、取消/关闭与 read-only/workspace-write/full 档位；ACP 文件与终端能力均受工作区和档位约束。full 才开放终端与权限批准，进程/终端归插件生命周期清理。
 - 本批按用户指示只执行 `pnpm typecheck`，未跑测试、真实 Agent、浏览器、设备或全量回归。Agent 提问/人工审批界面、会话恢复和完整工作台视觉交互仍待统一验收与补齐。
+
+### P20 / P23–P25 · 工作台、插件宿主、远程主机与运维（待统一产品验证）
+
+- 新增 `workbench` profile：Canvas、Workspace、Agents、Devices、Plugins 五个响应式页签，复用同一工具目录展示画布/证据、Git 状态与 diff、ACP 会话、按需平台设备清单、外部插件/Surface/指南；界面不私自直连平台实现。
+- 插件宿主资源按 `facet-plugin.json` 权限提供 1 MiB 私有 KV、macOS Keychain 或只读挂载 secret、HTTPS allowlist fetch 及 Panel/overlay 声明。业务实现继续外置；当前 Node 插件仍是受信同进程代码，不宣称 OS 沙箱。
+- `device-host` 使用同一 profile 组合设备插件并导出工具目录；非 loopback 监听必须配置 bearer token。远程 CLI 与 MCP 都可携带 token 转发工具调用；Hub/relay 不进入 Core。
+- 新增内置 guides 与数据目录维护契约：备份有文件数/展开大小/压缩大小上限；恢复只校验并展开到隔离暂存目录，需停服务后人工切换，不在运行中覆盖活数据。
+- 本批按用户指示只执行 `pnpm typecheck`，未跑测试、浏览器、双机、设备或恢复演练。远程工作台目前不提供浏览器 token 注入，远程形态以 CLI/MCP 为主。

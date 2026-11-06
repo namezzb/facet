@@ -50,6 +50,30 @@ pnpm facet --workspace /ABSOLUTE/PROJECT --agents-config ~/.facet/agents.json ca
 
 `agents.json` 使用 `{ "agents": [{ "id", "title", "command", "args", "envAllowlist" }] }`。Agent 会话分为 `read-only`、`workspace-write`、`full`；只有 full 开放终端和 ACP 权限批准。工作区根是文件、diff 与 Agent cwd 的共同边界。
 
+统一轻量工作台按需加载，同一页面组合画布、工作区、Agent、设备清单和插件运维：
+
+```bash
+scripts/start.sh --profile workbench --workspace /ABSOLUTE/PROJECT --platform-tools
+```
+
+远程设备主机不依赖 Hub/relay；非 loopback 监听必须显式设置 API token，客户端通过同一工具契约访问：
+
+```bash
+node dist/main.js --profile device-host --bind 0.0.0.0 --port 49191 --auth-token "$FACET_HOST_TOKEN" --platform-tools --control
+pnpm facet --remote-url http://HOST:49191 --remote-token "$FACET_HOST_TOKEN" tools
+pnpm facet --remote-url http://HOST:49191 --remote-token "$FACET_HOST_TOKEN" mcp
+```
+
+外部插件登记、审批和装载后，可按 manifest 权限使用私有 KV、secret 与 HTTPS fetch，并向工作台声明 Panel/overlay。当前插件是受信同进程代码；业务绑定实现放在外部插件目录。
+
+```bash
+pnpm facet call facet_plugin_surfaces
+pnpm facet call facet_guides
+pnpm facet call facet_maintenance_backup
+```
+
+恢复工具只把备份展开到隔离暂存目录并生成 `RESTORE.json`，不会在运行中覆盖当前数据。
+
 MCP 客户端使用 `node /ABSOLUTE/PATH/facet/dist/cli.js mcp` 作为 command/args；不传 `--sdk-url` 即离线模式。stdout 只输出协议或结构化结果；日志走 stderr。`--pretty` 用于 CLI 人工阅读。
 
 真实设备检查器（复用 CLI/MCP 的证据与查询契约）：

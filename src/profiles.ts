@@ -54,11 +54,16 @@ import { canvasToolsPlugin } from './plugins/tools/canvas.js';
 import { workspacePlugin } from './plugins/workspace/index.js';
 import { agentPlugin } from './plugins/agent/index.js';
 import { agentToolsPlugin, workspaceToolsPlugin } from './plugins/tools/agent.js';
+import { pluginHostResourcesPlugin } from './plugins/registry/host-resources.js';
+import { pluginHostToolsPlugin } from './plugins/tools/plugin-host.js';
+import { operationsPlugin } from './plugins/operations/index.js';
+import { operationsToolsPlugin } from './plugins/tools/operations.js';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
 export function agentProfile(options: { directory: string; sdkUrl?: string; expectedApp?: string; control?: boolean; authorityDirectory?: string; platformTools?: boolean; designCatalog?: string; pluginDirectory?: string; workspaceRoot?: string; agentsConfig?: string }): PluginDefinition[] {
-  const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin(), inspectionPlugin(), inspectionToolsPlugin(), designTokensPlugin(), tokenToolsPlugin(), videoPackagePlugin(), recordingAnalysisPlugin(), recordingAnalysisToolsPlugin(), reviewsPlugin(resolve(options.directory, 'reviews')), reviewToolsPlugin(), reviewAnchorToolsPlugin(), canvasPlugin(options.directory), canvasToolsPlugin(), pluginRegistryPlugin(options.pluginDirectory ?? resolve(homedir(), '.facet/plugins')), pluginRegistryToolsPlugin(), externalPluginsPlugin(), upgradeCheckToolsPlugin(), dependenciesToolsPlugin()];
+  const pluginDirectory = options.pluginDirectory ?? resolve(homedir(), '.facet/plugins');
+  const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin(), inspectionPlugin(), inspectionToolsPlugin(), designTokensPlugin(), tokenToolsPlugin(), videoPackagePlugin(), recordingAnalysisPlugin(), recordingAnalysisToolsPlugin(), reviewsPlugin(resolve(options.directory, 'reviews')), reviewToolsPlugin(), reviewAnchorToolsPlugin(), canvasPlugin(options.directory), canvasToolsPlugin(), pluginRegistryPlugin(pluginDirectory), pluginRegistryToolsPlugin(), externalPluginsPlugin(), pluginHostResourcesPlugin(pluginDirectory), pluginHostToolsPlugin(), upgradeCheckToolsPlugin(), dependenciesToolsPlugin(), operationsPlugin(options.directory), operationsToolsPlugin()];
   if (options.workspaceRoot) plugins.push(workspacePlugin(options.workspaceRoot), workspaceToolsPlugin(), agentPlugin({ directory: options.directory, configPath: options.agentsConfig ?? resolve(homedir(), '.facet/agents.json') }), agentToolsPlugin());
   if (options.designCatalog) plugins.push(tokenCatalogFilePlugin(options.designCatalog), catalogTokenToolsPlugin());
   if (options.platformTools) for (const platform of ['android', 'harmony', 'ios-simulator'] as const) {
@@ -73,14 +78,14 @@ export function agentProfile(options: { directory: string; sdkUrl?: string; expe
   return plugins;
 }
 
-export function profile(name: string, options: InspectorOptions & { sdkUrl?: string; directory?: string; expectedApp?: string; authorityDirectory?: string; designCatalog?: string; workspaceRoot?: string; agentsConfig?: string }): PluginDefinition[] {
+export function profile(name: string, options: InspectorOptions & { sdkUrl?: string; directory?: string; expectedApp?: string; authorityDirectory?: string; designCatalog?: string; workspaceRoot?: string; agentsConfig?: string; control?: boolean; platformTools?: boolean; pluginDirectory?: string }): PluginDefinition[] {
   if (name === 'empty') return [];
-  if (name === 'device-inspector') {
+  if (name === 'device-inspector' || name === 'device-host') {
     if (!options.directory) throw new Error('device-inspector requires an evidence directory');
     return [
       ...agentProfile({ ...options, directory: options.directory }).map(plugin => plugin.id === 'builtin.tools' ? { ...plugin, pinned: true } : plugin),
       {
-        id: 'builtin.inspector', title: '设备检查器', description: '真实树、截图和离线证据；复用 CLI/MCP 工具契约。',
+        id: 'builtin.inspector', title: name === 'device-host' ? '远程设备主机' : '设备检查器', description: '真实树、截图和离线证据；复用 CLI/MCP 工具契约。',
         provides: [], requires: [runtimeControl, toolCatalog], pinned: true,
         load: async () => {
           const { createInspector } = await import('./plugins/inspector.js');
@@ -99,6 +104,20 @@ export function profile(name: string, options: InspectorOptions & { sdkUrl?: str
         load: async () => {
           const { createInspector } = await import('./plugins/inspector.js');
           return { activate: ctx => createInspector({ ...options, page: 'review', tools: ctx.use(toolCatalog), reviewsService: ctx.use(reviews) }).activate(ctx) };
+        },
+      },
+    ];
+  }
+  if (name === 'workbench') {
+    if (!options.directory) throw new Error('workbench requires a data directory');
+    return [
+      ...agentProfile({ ...options, directory: options.directory }),
+      {
+        id: 'builtin.inspector', title: 'Facet 工作台', description: '画布、工作区、Agent、设备墙、插件和运维的按需界面。',
+        provides: [], requires: [runtimeControl, toolCatalog], pinned: true,
+        load: async () => {
+          const { createInspector } = await import('./plugins/inspector.js');
+          return { activate: ctx => createInspector({ ...options, page: 'workbench', tools: ctx.use(toolCatalog) }).activate(ctx) };
         },
       },
     ];

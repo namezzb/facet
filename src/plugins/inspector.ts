@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { runtimeControl, type PluginContext } from '../runtime/contracts.js';
 import type { ToolCatalog } from '../contracts/tools.js';
 import type { Reviews } from '../contracts/reviews.js';
+import { timingSafeEqual } from 'node:crypto';
 
 export interface InspectorOptions {
   port: number;
@@ -12,10 +13,13 @@ export interface InspectorOptions {
   onStop(): void;
   /** The example route is injected by the profile, not known to the runtime. */
   readExample(): unknown;
-  page?: 'device' | 'review';
+  page?: 'device' | 'review' | 'workbench';
   tools?: ToolCatalog;
   /** Present only for the trusted human review entry; CLI/MCP stay fixed to the agent actor. */
   reviewsService?: Reviews;
+  /** Loopback by default. A non-loopback device-host must configure an API token. */
+  bind?: string;
+  authToken?: string;
 }
 
 export function createInspector(options: InspectorOptions): { activate(ctx: PluginContext): Promise<void> } {
@@ -37,7 +41,7 @@ export function createInspector(options: InspectorOptions): { activate(ctx: Plug
         return JSON.parse(text) as unknown;
       };
       const assets: Record<string, [string, string]> = {
-        '/': [options.page === 'device' ? 'device.html' : options.page === 'review' ? 'review.html' : 'index.html', 'text/html; charset=utf-8'],
+        '/': [options.page === 'device' ? 'device.html' : options.page === 'review' ? 'review.html' : options.page === 'workbench' ? 'workbench.html' : 'index.html', 'text/html; charset=utf-8'],
         '/runtime': ['index.html', 'text/html; charset=utf-8'],
         '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
         '/style.css': ['style.css', 'text/css; charset=utf-8'],
@@ -45,14 +49,23 @@ export function createInspector(options: InspectorOptions): { activate(ctx: Plug
         '/device.css': ['device.css', 'text/css; charset=utf-8'],
         '/review.js': ['review.js', 'text/javascript; charset=utf-8'],
         '/review.css': ['review.css', 'text/css; charset=utf-8'],
+        '/workbench.js': ['workbench.js', 'text/javascript; charset=utf-8'],
+        '/workbench.css': ['workbench.css', 'text/css; charset=utf-8'],
       };
       const server = createServer((req, res) => {
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
         void (async () => {
-          if (`http://${req.headers.host}` !== origin || (req.headers.origin && req.headers.origin !== origin)
-            || req.headers['sec-fetch-site'] === 'cross-site') return json(res, 403, { error: 'Local same-origin access only' });
-          const pathname = new URL(req.url ?? '/', origin).pathname;
+          const requestOrigin = `http://${req.headers.host}`;
+          if ((req.headers.origin && req.headers.origin !== requestOrigin)
+            || req.headers['sec-fetch-site'] === 'cross-site') return json(res, 403, { error: 'Same-origin access only' });
+          const pathname = new URL(req.url ?? '/', requestOrigin).pathname;
+          if (pathname.startsWith('/api/') && options.authToken) {
+            const supplied = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : req.headers['x-facet-token'];
+            const actual = typeof supplied === 'string' ? Buffer.from(supplied) : Buffer.alloc(0);
+            const expected = Buffer.from(options.authToken);
+            if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return json(res, 401, { error: 'Invalid device-host token' });
+          }
           if (req.method === 'GET' && pathname === '/api/status') {
             return json(res, 200, { ...runtime.snapshot(), instanceId: options.instanceId, pid: process.pid, uptime: process.uptime() });
           }
@@ -120,11 +133,13 @@ export function createInspector(options: InspectorOptions): { activate(ctx: Plug
       }));
       await new Promise<void>((resolve, reject) => {
         server.once('error', reject);
-        server.listen(options.port, '127.0.0.1', () => {
+        const bind = options.bind ?? '127.0.0.1';
+        if (!['127.0.0.1', '::1', 'localhost'].includes(bind) && !options.authToken) return reject(new Error('Non-loopback device-host requires --auth-token'));
+        server.listen(options.port, bind, () => {
           server.off('error', reject);
           const address = server.address();
           if (!address || typeof address === 'string') return reject(new Error('No TCP address'));
-          origin = `http://127.0.0.1:${address.port}`;
+          origin = `http://${bind === '::1' ? '[::1]' : bind}:${address.port}`;
           resolve();
         });
       });
