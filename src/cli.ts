@@ -21,6 +21,7 @@ try {
     pretty: { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h' },
     control: { type: 'boolean', default: false }, 'authority-dir': { type: 'string' },
     'platform-tools': { type: 'boolean', default: false }, 'design-catalog': { type: 'string' }, 'plugin-dir': { type: 'string' },
+    workspace: { type: 'string' }, 'agents-config': { type: 'string' },
     'remote-url': { type: 'string' },
   } });
   const command = positionals[0] ?? 'help';
@@ -37,6 +38,8 @@ Options: --data-dir DIR  --app EXPECTED_APP  --timeout MS  --pretty
          --platform-tools (on-demand ADB/HDC/Simulator inventory and doctor)
          --design-catalog DIR (external design token catalog files)
          --plugin-dir DIR (external plugin registry; default ~/.facet/plugins)
+         --workspace DIR (workspace files/diff and ACP Agent sessions)
+         --agents-config FILE (default ~/.facet/agents.json)
          --remote-url URL (use a remote device-host's tools; no local plugins, no mcp)
 Without opt-in flags, only offline evidence/query/runtime plugins load.
 Evidence defaults to ~/.facet/evidence. Tools report platform limits explicitly.`);
@@ -54,6 +57,8 @@ Evidence defaults to ~/.facet/evidence. Tools report platform limits explicitly.
         platformTools: values['platform-tools'],
         ...(values['design-catalog'] ? { designCatalog: resolve(values['design-catalog']) } : {}),
         ...(values['plugin-dir'] ? { pluginDirectory: resolve(values['plugin-dir']) } : {}),
+        ...(values.workspace ? { workspaceRoot: resolve(values.workspace) } : {}),
+        ...(values['agents-config'] ? { agentsConfig: resolve(values['agents-config']) } : {}),
       });
     if (command === 'mcp' && values['remote-url']) throw new Error('mcp is not available over --remote-url yet');
     if (command === 'mcp') definitions.push(mcpPlugin({ onClose: () => { void stop().catch(error => console.error(String(error))); } }));

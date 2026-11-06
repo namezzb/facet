@@ -38,8 +38,8 @@
 | P17 | 调试控制：watcher、系统弹窗、popup shield、设计模式与保护状态租约 | 双端 App watcher/设计模式、iOS popup shield 临时租约已接线；系统弹窗/安全窗口/console 控制待迁，统一验证后置 |
 | P18 | 走查：标注/评论/状态、证据导出、复验关联 | 离线服务/CLI/MCP、形状绑定/测距、评论/状态/复验证据、SVG/完整包导入导出、走查 Web 界面（offline-review）、录制时间锚、截图烧录/裁剪（sharp，像素级实例通过）已接线 |
 | P19 | 设计 Token：catalog、匹配/归属、写死值证据、多模式版本、覆盖率 | 算法/工具/文件 catalog provider 与 CLI/MCP `--design-catalog` 装配已接线；消费界面待接（P20） |
-| P20 | 组织界面：多标签/快照、世界画布/泳道、设备墙、移动端布局 | 走查界面（offline-review 装配）已接，含录制时间锚展示与抽帧查看（浏览器实例通过）；多标签/画布/泳道、设备墙、移动端布局待迁 |
-| P21 | Agent：AgentChat、ACP/多 Agent、文件与 diff、会话和选择上下文 | 待实现 |
+| P20 | 组织界面：多标签/快照、世界画布/泳道、设备墙、移动端布局 | 持久世界画布/泳道/设备槽/证据编排契约与 CLI/MCP 已接；走查界面含录制时间锚与抽帧；多标签、设备墙与完整响应式界面待统一产品验收 |
+| P21 | Agent：AgentChat、ACP/多 Agent、文件与 diff、会话和选择上下文 | 工作区文件/Git diff、外部 agents.json、ACP 多会话/转录/权限档位与 CLI/MCP 已接线；交互界面、提问/审批 UI 与真实 Agent 统一验收待完成 |
 | P22 | 自动化：locator/断言、Vitest/Playwright fixtures、租约、trace 与报告 | Locator/轮询断言/trace/vitest harness 已迁（离线实例通过）；live 动作租约桥接待设备验证；Playwright adapter、录制转测试代码待迁 |
 | P23 | 插件分发：安装/更新/审批/回滚、懒激活、Panel/overlay、secret/fetch/存储 | 登记目录与审批状态机、受信装载（register→approve→enable→load 真实模块实例通过）已接入；懒激活/Panel/overlay/secret/fetch/存储待实现 |
 | P24 | 远程：device-host/client、Hub/relay、共享、认证与所有权 | remote-client 已接入（commandLine 转发远端 Inspector /api/tools，双进程 CLI 与双运行时 loopback 实例通过）；device-host 导出面、Hub/relay、认证与所有权待实现 |
@@ -357,3 +357,10 @@
 
 - `facet_dependencies`：聚合本机工具探针——node（execPath+版本）、adb/hdc/simctl/go-ios/ffmpeg（复用各自 find*Binary 定位 + 版本命令，受限执行器管理 8s 超时）。每项带 requiredFor 说明支撑的 Facet 能力；单项失败降级为 available:false+error，不让整份报告失败；工具就绪不等于设备或 SDK 就绪。版本命令只读（`adb version` 不启动 daemon、不触碰设备）。
 - 验证：`pnpm typecheck && pnpm build`、`pnpm test` 全量 73 项（新增 1 项：六项结构〔requiredFor/available 与 error 互斥、可用项带 executable〕、node 版本核对、本机 ffmpeg 探针可用带版本——与本机事实一致）。维护/恢复/主机升级/guides 待迁。
+
+### P20 / P21 · 世界画布、工作区与 ACP Agent 接入（待统一产品验证）
+
+- 迁入世界画布的分数索引、泳道/设备槽/证据项和原子 op 模型；独立 canvas 插件按 revision 更新、operationId 有界去重、目录锁内原子落盘。新增 `facet_canvas_*` 工具，删除画布不删除证据。
+- 新增工作区插件：realpath/symlink 根边界、1 MiB 文本读写、SHA-256 并发保护、有界目录清单、Git status/diff。写入采用同目录临时文件原子替换，不允许越过显式 `--workspace`。
+- 新增外部 ACP Agent 插件：从 `agents.json` 读取命令描述，支持最多四个并行会话、NDJSON 转录、取消/关闭与 read-only/workspace-write/full 档位；ACP 文件与终端能力均受工作区和档位约束。full 才开放终端与权限批准，进程/终端归插件生命周期清理。
+- 本批按用户指示只执行 `pnpm typecheck`，未跑测试、真实 Agent、浏览器、设备或全量回归。Agent 提问/人工审批界面、会话恢复和完整工作台视觉交互仍待统一验收与补齐。

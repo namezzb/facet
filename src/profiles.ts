@@ -49,11 +49,17 @@ import { externalPluginsPlugin } from './plugins/registry/loader.js';
 import { pluginRegistryToolsPlugin } from './plugins/tools/registry.js';
 import { upgradeCheckToolsPlugin } from './plugins/upgrade/index.js';
 import { dependenciesToolsPlugin } from './plugins/dependencies/index.js';
+import { canvasPlugin } from './plugins/canvas/index.js';
+import { canvasToolsPlugin } from './plugins/tools/canvas.js';
+import { workspacePlugin } from './plugins/workspace/index.js';
+import { agentPlugin } from './plugins/agent/index.js';
+import { agentToolsPlugin, workspaceToolsPlugin } from './plugins/tools/agent.js';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
-export function agentProfile(options: { directory: string; sdkUrl?: string; expectedApp?: string; control?: boolean; authorityDirectory?: string; platformTools?: boolean; designCatalog?: string; pluginDirectory?: string }): PluginDefinition[] {
-  const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin(), inspectionPlugin(), inspectionToolsPlugin(), designTokensPlugin(), tokenToolsPlugin(), videoPackagePlugin(), recordingAnalysisPlugin(), recordingAnalysisToolsPlugin(), reviewsPlugin(resolve(options.directory, 'reviews')), reviewToolsPlugin(), reviewAnchorToolsPlugin(), pluginRegistryPlugin(options.pluginDirectory ?? resolve(homedir(), '.facet/plugins')), pluginRegistryToolsPlugin(), externalPluginsPlugin(), upgradeCheckToolsPlugin(), dependenciesToolsPlugin()];
+export function agentProfile(options: { directory: string; sdkUrl?: string; expectedApp?: string; control?: boolean; authorityDirectory?: string; platformTools?: boolean; designCatalog?: string; pluginDirectory?: string; workspaceRoot?: string; agentsConfig?: string }): PluginDefinition[] {
+  const plugins = [toolCatalogPlugin(), evidencePlugin({ directory: options.directory }), queryPlugin(), offlineToolsPlugin(), cliPlugin(), inspectionPlugin(), inspectionToolsPlugin(), designTokensPlugin(), tokenToolsPlugin(), videoPackagePlugin(), recordingAnalysisPlugin(), recordingAnalysisToolsPlugin(), reviewsPlugin(resolve(options.directory, 'reviews')), reviewToolsPlugin(), reviewAnchorToolsPlugin(), canvasPlugin(options.directory), canvasToolsPlugin(), pluginRegistryPlugin(options.pluginDirectory ?? resolve(homedir(), '.facet/plugins')), pluginRegistryToolsPlugin(), externalPluginsPlugin(), upgradeCheckToolsPlugin(), dependenciesToolsPlugin()];
+  if (options.workspaceRoot) plugins.push(workspacePlugin(options.workspaceRoot), workspaceToolsPlugin(), agentPlugin({ directory: options.directory, configPath: options.agentsConfig ?? resolve(homedir(), '.facet/agents.json') }), agentToolsPlugin());
   if (options.designCatalog) plugins.push(tokenCatalogFilePlugin(options.designCatalog), catalogTokenToolsPlugin());
   if (options.platformTools) for (const platform of ['android', 'harmony', 'ios-simulator'] as const) {
     plugins.push(platformPlugin(platform), platformToolsPlugin(platform), deviceManagementPlugin(platform, options.control), deviceManagementToolsPlugin(platform, options.control));
@@ -67,7 +73,7 @@ export function agentProfile(options: { directory: string; sdkUrl?: string; expe
   return plugins;
 }
 
-export function profile(name: string, options: InspectorOptions & { sdkUrl?: string; directory?: string; expectedApp?: string; authorityDirectory?: string; designCatalog?: string }): PluginDefinition[] {
+export function profile(name: string, options: InspectorOptions & { sdkUrl?: string; directory?: string; expectedApp?: string; authorityDirectory?: string; designCatalog?: string; workspaceRoot?: string; agentsConfig?: string }): PluginDefinition[] {
   if (name === 'empty') return [];
   if (name === 'device-inspector') {
     if (!options.directory) throw new Error('device-inspector requires an evidence directory');

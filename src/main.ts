@@ -10,6 +10,7 @@ const { values } = parseArgs({ options: {
   profile: { type: 'string', default: 'inspector' }, port: { type: 'string', default: '49191' },
   'sdk-url': { type: 'string' }, 'data-dir': { type: 'string' }, app: { type: 'string' },
   'authority-dir': { type: 'string' }, 'design-catalog': { type: 'string' },
+  workspace: { type: 'string' }, 'agents-config': { type: 'string' },
 } });
 const port = Number(values.port);
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port');
@@ -32,6 +33,8 @@ const runtime: Runtime = new Runtime(values.profile, profile(values.profile, {
   ...(values['sdk-url'] ? { sdkUrl: values['sdk-url'] } : {}), ...(values.app ? { expectedApp: values.app } : {}),
   ...(values['authority-dir'] ? { authorityDirectory: resolve(values['authority-dir']) } : {}),
   ...(values['design-catalog'] ? { designCatalog: resolve(values['design-catalog']) } : {}),
+  ...(values.workspace ? { workspaceRoot: resolve(values.workspace) } : {}),
+  ...(values['agents-config'] ? { agentsConfig: resolve(values['agents-config']) } : {}),
 }));
 process.once('SIGINT', () => { void stop(); });
 process.once('SIGTERM', () => { void stop(); });

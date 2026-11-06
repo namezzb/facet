@@ -39,6 +39,17 @@ pnpm facet call facet_query --input '{"id":"EVIDENCE_ID","selector":{"op":"all"}
 pnpm facet mcp --sdk-url ws://127.0.0.1:47300
 ```
 
+工作区、世界画布与外部 ACP Agent 按需装配：
+
+```bash
+pnpm facet --workspace /ABSOLUTE/PROJECT tools
+pnpm facet --workspace /ABSOLUTE/PROJECT call facet_workspace_status
+pnpm facet --workspace /ABSOLUTE/PROJECT call facet_canvas_list
+pnpm facet --workspace /ABSOLUTE/PROJECT --agents-config ~/.facet/agents.json call facet_agent_list
+```
+
+`agents.json` 使用 `{ "agents": [{ "id", "title", "command", "args", "envAllowlist" }] }`。Agent 会话分为 `read-only`、`workspace-write`、`full`；只有 full 开放终端和 ACP 权限批准。工作区根是文件、diff 与 Agent cwd 的共同边界。
+
 MCP 客户端使用 `node /ABSOLUTE/PATH/facet/dist/cli.js mcp` 作为 command/args；不传 `--sdk-url` 即离线模式。stdout 只输出协议或结构化结果；日志走 stderr。`--pretty` 用于 CLI 人工阅读。
 
 真实设备检查器（复用 CLI/MCP 的证据与查询契约）：
