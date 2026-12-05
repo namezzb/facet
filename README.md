@@ -2,6 +2,14 @@
 
 插件化设备研发工具：Agent / CLI 为主，Web Inspector 按需接入。
 
+**面向开发者和 Agent 的移动端 UI 检查工具。** Facet 将开发版 App 的原生视图树、节点属性、屏幕几何和截图保存为可以离线回读的证据。Agent 经 MCP / CLI 定位界面元素，开发者在 Web Inspector 中复核同一份记录，并可通过走查标注和证据 ZIP 交接问题。
+
+Facet is a mobile UI inspection toolkit for developers and agents. It exposes a shared view of native UI trees and screenshots through MCP, a CLI, and a browser inspector.
+
+- **已验证链路** · iOS 模拟器 Demo 的只读采集、节点查询、Web 检查、离线回读和证据 ZIP 往返已有实例记录。
+- **平台进度** · Android / HarmonyOS 观测适配已接入，真端验收待完成。受控动作、回放和工作台按各自的验证记录确认覆盖。
+- **项目导览** · [Mobile UI Inspection](docs/mobile-ui-inspection.md) 介绍检查流程、可复核证据和拟议的 Grok 实验。
+
 当前正在逐项实现 [新架构](ARCHITECTURE.md)，完整范围和验收证据见 [PROGRESS.md](PROGRESS.md)。功能状态以该清单为准，示例插件不代表真实设备能力已经完成。
 
 ```bash
